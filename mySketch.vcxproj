@@ -224,6 +224,7 @@
 		<ClCompile Include="src\rendering\SceneRenderer.cpp" />
 		<ClCompile Include="src\scenes\Ribbons.cpp" />
 		<ClCompile Include="src\rendering\OfflineExport.cpp" />
+		<ClCompile Include="src\rendering\LightPass.cpp" />
 	</ItemGroup>
 	<ItemGroup>
 		<ClInclude Include="src\ofApp.h" />
@@ -236,6 +237,18 @@
 		<ClInclude Include="src\rendering\SceneRenderer.h" />
 		<ClInclude Include="src\scenes\Ribbons.h" />
 		<ClInclude Include="src\rendering\OfflineExport.h" />
+		<ClInclude Include="src\common\Settings.h" />
+		<ClInclude Include="src\rendering\LightPass.h" />
+	</ItemGroup>
+	<ItemGroup>
+		<None Include="bin\data\ribbons.json" />
+		<None Include="bin\data\shaders\light\screen.vert" />
+		<None Include="bin\data\shaders\light\history.frag" />
+		<None Include="bin\data\shaders\light\blur.frag" />
+		<None Include="bin\data\shaders\light\composite.frag" />
+		<None Include="bin\data\shaders\ribbons\silk.vert" />
+		<None Include="bin\data\shaders\ribbons\sparks.vert" />
+		<None Include="bin\data\shaders\ribbons\light.frag" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="$(OF_ROOT)\libs\openFrameworksCompiled\project\vs2026\openframeworksLib.vcxproj">

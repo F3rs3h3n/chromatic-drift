@@ -198,7 +198,8 @@ void OfflineExport::start() {
     fbo.height = config.height;
     fbo.internalformat = GL_RGBA8;
     fbo.useDepth = fbo.useStencil = false;
-    fbo.numSamples = 4;
+    // Only the resolved fullscreen pass reaches this target.
+    fbo.numSamples = 0;
     target.allocate(fbo);
     if (!target.isAllocated()) throw std::runtime_error("Could not allocate the output framebuffer.");
     fs::create_directories(config.output.parent_path());

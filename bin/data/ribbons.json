@@ -1,0 +1,16 @@
+{
+    "globalIntensity": 1.0,
+    "geometryScale": 1.0,
+    "motionSpeed": 1.0,
+    "fiberDensity": 1.0,
+    "turbulence": 1.0,
+    "kickSensitivity": 1.0,
+    "impactStrength": 1.0,
+    "fragmentation": 1.0,
+    "dispersionForce": 1.0,
+    "reconstructionSpeed": 1.0,
+    "bloomStrength": 0.64,
+    "bloomRadius": 1.0,
+    "exposure": 1.0,
+    "trailDuration": 0.65
+}

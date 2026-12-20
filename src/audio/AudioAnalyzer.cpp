@@ -48,7 +48,8 @@ AudioAnalyzer::AudioAnalyzer() {
     reset();
 }
 
-void AudioAnalyzer::reset() {
+void AudioAnalyzer::reset(float sensitivity) {
+    kickSensitivity = std::clamp(sensitivity, 0.25f, 4.0f);
     result = {};
     previousLog.fill(0);
     peaks = {0.15f, 0.08f, 0.045f, 0.025f};
@@ -70,9 +71,21 @@ void AudioAnalyzer::idle(float dt) {
     const float decay = std::exp(-15.0f * dt);
     for (float& x : result.spectrum) x *= decay;
     for (float& x : result.energy) x *= decay;
+    result.subBass *= decay;
+    updateEnergy(0, dt);
     result.spectralFlux = 0;
     result.transient = result.kickOnset = false;
     decayEvents(dt);
+}
+
+void AudioAnalyzer::updateEnergy(float power, float dt) {
+    // Integrate log-compressed spectral power before per-band normalization.
+    // A fading quiet passage must not be amplified by a falling peak follower.
+    const float level = std::log1p(14.0f * std::sqrt(power)) / std::log(15.0f);
+    const float change = (level - result.shortEnergy) / 0.060f;
+    result.shortEnergy += (level - result.shortEnergy) * (1.0f - std::exp(-dt / 0.060f));
+    result.longEnergy += (level - result.longEnergy) * (1.0f - std::exp(-dt / 2.4f));
+    result.energyRate += (change - result.energyRate) * (1.0f - std::exp(-dt / 0.10f));
 }
 
 void AudioAnalyzer::decayEvents(float dt) {
@@ -105,7 +118,7 @@ void AudioAnalyzer::analyze(const float* fft, float hzPerBin, float dt) {
     const float attack = 1.0f - std::exp(-dt / 0.006f);
     const float release = 1.0f - std::exp(-dt / 0.070f);
     const float decay = std::exp(-dt / 2.0f);
-    float fluxSquared = 0.0f;
+    float fluxSquared = 0.0f, totalPower = 0.0f;
     int first = 1;
     for (int g = 0; g < 4; ++g) {
         const int end = std::min(NumBands, int(std::ceil(limits[g] / hzPerBin)));
@@ -121,6 +134,7 @@ void AudioAnalyzer::analyze(const float* fft, float hzPerBin, float dt) {
             previousLog[i] = compressed;
             result.spectrum[i] = envelope(result.spectrum[i], x, attack, release);
         }
+        totalPower += power;
         const float level = std::sqrt(power);
         peaks[g] = std::max({floors[g], level, peaks[g] * decay});
         const float target = std::max(0.0f, (level - 0.0005f) / peaks[g]);
@@ -130,7 +144,9 @@ void AudioAnalyzer::analyze(const float* fft, float hzPerBin, float dt) {
 
     // Sustained drones have considerable bass too. Require a fresh rise
     // around the fundamental, and let closely spaced kicks build up over bars.
-    const float sub = std::hypot(fft[1], fft[2]);
+    updateEnergy(totalPower, dt);
+    result.subBass = std::hypot(fft[1], fft[2]);
+    const float sub = result.subBass * kickSensitivity;
     bassFloor += (sub - bassFloor) * (1.0f - std::exp(-dt / 0.145f));
     kickCooldown -= dt;
     const float punch = ease((sub - 1.42f * bassFloor - 0.075f) / 0.30f)

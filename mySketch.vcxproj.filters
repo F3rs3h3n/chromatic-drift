@@ -25,6 +25,9 @@
 		<ClCompile Include="src\rendering\OfflineExport.cpp">
 			<Filter>src\rendering</Filter>
 		</ClCompile>
+		<ClCompile Include="src\rendering\LightPass.cpp">
+			<Filter>src\rendering</Filter>
+		</ClCompile>
 	</ItemGroup>
 	<ItemGroup>
 		<ClInclude Include="src\ofApp.h">
@@ -57,8 +60,52 @@
 		<ClInclude Include="src\rendering\OfflineExport.h">
 			<Filter>src\rendering</Filter>
 		</ClInclude>
+		<ClInclude Include="src\common\Settings.h">
+			<Filter>src\common</Filter>
+		</ClInclude>
+		<ClInclude Include="src\rendering\LightPass.h">
+			<Filter>src\rendering</Filter>
+		</ClInclude>
 	</ItemGroup>
 	<ItemGroup>
+		<None Include="bin\data\ribbons.json">
+			<Filter>data</Filter>
+		</None>
+		<None Include="bin\data\shaders\light\screen.vert">
+			<Filter>data\shaders\light</Filter>
+		</None>
+		<None Include="bin\data\shaders\light\history.frag">
+			<Filter>data\shaders\light</Filter>
+		</None>
+		<None Include="bin\data\shaders\light\blur.frag">
+			<Filter>data\shaders\light</Filter>
+		</None>
+		<None Include="bin\data\shaders\light\composite.frag">
+			<Filter>data\shaders\light</Filter>
+		</None>
+		<None Include="bin\data\shaders\ribbons\silk.vert">
+			<Filter>data\shaders\ribbons</Filter>
+		</None>
+		<None Include="bin\data\shaders\ribbons\sparks.vert">
+			<Filter>data\shaders\ribbons</Filter>
+		</None>
+		<None Include="bin\data\shaders\ribbons\light.frag">
+			<Filter>data\shaders\ribbons</Filter>
+		</None>
+	</ItemGroup>
+	<ItemGroup>
+		<Filter Include="data">
+			<UniqueIdentifier>{8bca7cd0-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="data\shaders">
+			<UniqueIdentifier>{8bca7cd1-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="data\shaders\light">
+			<UniqueIdentifier>{8bca7cd2-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="data\shaders\ribbons">
+			<UniqueIdentifier>{8bca7cd3-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
+		</Filter>
 		<Filter Include="src">
 			<UniqueIdentifier>{d8376475-7454-4a24-b08a-aac121d3ad6f}</UniqueIdentifier>
 		</Filter>

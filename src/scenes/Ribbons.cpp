@@ -1,4 +1,5 @@
 #include "Ribbons.h"
+#include "../common/Settings.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -6,34 +7,68 @@
 
 namespace {
 constexpr float Tau = 6.28318530718f;
+using glm::vec2;
+using glm::vec3;
+using glm::vec4;
 
-void segment(ofMesh& mesh, const glm::vec2& a, const glm::vec2& b, ofFloatColor color) {
-    mesh.addVertex({a.x, a.y, 0});
-    mesh.addColor(color);
-    mesh.addVertex({b.x, b.y, 0});
-    mesh.addColor(color);
-}
-
-const ofFloatColor palette[] = {
-    {0.20f, 0.83f, 1.00f}, {0.68f, 0.48f, 1.00f}, {1.00f, 0.47f, 0.28f},
-    {0.21f, 1.00f, 0.62f}, {1.00f, 0.27f, 0.59f}
-};
-// Lorenz flow gives each band a wandering center, shear and depth.
-glm::vec3 velocity(const glm::vec3& v) {
-    return {10.0f * (v.y - v.x), v.x * (28.0f - v.z) - v.y,
-            v.x * v.y - (8.0f / 3.0f) * v.z};
-}
-
+float sat(float x) { return std::clamp(x, 0.0f, 1.0f); }
 float ease(float x) {
-    x = ofClamp(x, 0.0f, 1.0f);
+    x = sat(x);
     return x * x * (3.0f - 2.0f * x);
 }
+float follow(float value, float target, float dt, float seconds) {
+    return value + (target - value) * (1 - std::exp(-dt / seconds));
 }
 
-Ribbons::Ribbons() {
-    lines.setMode(OF_PRIMITIVE_LINES);
-    veil.setMode(OF_PRIMITIVE_TRIANGLES);
-    streaks.setMode(OF_PRIMITIVE_LINES);
+vec2 rotate2(vec2 p, float angle) {
+    const float c = std::cos(angle), s = std::sin(angle);
+    return {p.x * c - p.y * s, p.y * c + p.x * s};
+}
+
+// One strip per GPU instance. Vertex x indexes the guide; y selects its side.
+void strip(ofVboMesh& mesh, int segments) {
+    mesh.setMode(OF_PRIMITIVE_TRIANGLE_STRIP);
+    for (int i = 0; i <= segments; ++i) {
+        mesh.addVertex({float(i), -1, 0});
+        mesh.addVertex({float(i),  1, 0});
+    }
+}
+}
+
+Ribbons::Ribbons(const ofJson& preset) : field(3 * Bundles * Samples) {
+    params = {
+        readSetting(preset, "geometryScale", 1, 0.25f, 2.5f),
+        readSetting(preset, "motionSpeed", 1, 0.15f, 3),
+        readSetting(preset, "fiberDensity", 1, 0.1f, 3),
+        readSetting(preset, "turbulence", 1, 0, 2),
+        readSetting(preset, "impactStrength", 1, 0, 3),
+        readSetting(preset, "fragmentation", 1, 0, 2),
+        readSetting(preset, "dispersionForce", 1, 0, 3),
+        readSetting(preset, "reconstructionSpeed", 1, 0.4f, 3)
+    };
+    const auto path = ofFilePath::getCurrentExeDirFS() / "data/shaders/ribbons";
+    if (!silk.load(path / "silk.vert", path / "light.frag") ||
+        !sparks.load(path / "sparks.vert", path / "light.frag"))
+        throw std::runtime_error("Cannot compile shaders in bin/data/shaders/ribbons.");
+
+    paths.allocate(Samples, 3 * Bundles, GL_RGBA32F, false);
+    paths.setTextureMinMagFilter(GL_LINEAR, GL_LINEAR);
+    paths.setTextureWrap(GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+    strip(filament, Steps);
+    strip(ray, 32);
+    strip(mote, 1);
+    constexpr int rows = 24;
+    sheet.setMode(OF_PRIMITIVE_TRIANGLES);
+    for (int j = 0; j <= rows; ++j) {
+        for (int i = 0; i < Samples; ++i) {
+            sheet.addVertex({float(i), 2.0f * j / rows - 1, 0});
+            if (i && j) {
+                int k = j * Samples + i;
+                for (int index : {k - Samples - 1, k - Samples, k, k, k - 1, k - Samples - 1})
+                    sheet.addIndex(index);
+            }
+        }
+    }
 }
 
 void Ribbons::loadTrack(const std::filesystem::path& wav) {
@@ -61,7 +96,7 @@ void Ribbons::loadTrack(const std::filesystem::path& wav) {
 Ribbons::Cue Ribbons::cueAt(float time, float remaining) const {
     if (cues.empty()) {
         const float arc = ease(time / 5.0f) * ease(remaining / 8.0f);
-        return {time, 0.70f + 0.22f * arc, arc};
+        return {time, 0.70f + 0.22f * arc, 0.78f + 0.22f * arc};
     }
     if (time <= cues.front().seconds) return cues.front();
     for (size_t i = 1; i < cues.size(); ++i) {
@@ -76,222 +111,253 @@ Ribbons::Cue Ribbons::cueAt(float time, float remaining) const {
 }
 
 void Ribbons::reset(const SceneControls& controls) {
-    setTrailDuration(controls.trailSeconds);
-    motion.fill(0);
-    pulse = accent = colorLift = 0;
+    mix = {};
+    bursts = {};
+    beat = 0;
+    seed = controls.seed;
     intensity = controls.intensity * cueAt(0, 0).base;
-    phase = 0;
-    sceneSeed = controls.seed;
-    history.clear();
-    flowRemainder = 0;
-    for (int f = 0; f < Families; ++f) {
-        const float a = sceneSeed + 2.4f * f;
-        flow[f] = {9.0f * std::cos(a), 11.0f * std::sin(a), 19.0f + 2.4f * f};
-    }
-    updateContours(0, {});
+    clock = shape = nextShape = 0;
+    sinceKick = 20;
+    repose = expansion = recoil = returning = 0;
+    flash = flux = energy = activity = 0;
+    front = 10;
+    focus = focusTarget = vec2(0);
+    bands.fill(0);
 }
 
-void Ribbons::update(const SceneStep& step) {
-    const auto& audio = step.audio;
-    const float dt = step.dt;
-    accent += (audio.kick - accent) * (1.0f - std::exp(-dt / 0.046f));
-    // A slow opening, a kick-driven middle, then room for the tail of the track.
-    const auto cue = step.idle ? cueAt(10, 10) : cueAt(step.seconds, step.remaining);
-    colorLift = std::min(1.0f, cue.kickMix * (audio.kickActivity + 0.22f * accent));
-    const float lift = cue.base + cue.kickMix * (0.63f * audio.kickActivity + 0.50f * accent);
-    intensity += (std::min(2.45f, step.controls.intensity * lift) - intensity) * (1.0f - std::exp(-dt / 0.08f));
-    const float follow = 1.0f - std::exp(-dt / 0.16f);
-    for (size_t i = 0; i < motion.size(); ++i) {
-        motion[i] += (audio.energy[i] - motion[i]) * follow;
+void Ribbons::strike(const AudioFeatures& a, const Cue& cue, float gain) {
+    // A rested structure stores much more energy than a sustained kick train.
+    const float recovered = ease((sinceKick - 0.18f) / 1.55f);
+    const float surprise = ease(repose * 1.6f + 0.32f * (1 - a.longEnergy) + 0.17f * a.energyRate);
+    const float accent = 0.30f + 0.42f * a.kick + 0.28f * sat(a.subBass * 1.8f);
+    // Respect the track's kickMix: bass in a drone may cross the onset
+    // threshold long before the artist's first accented beat.
+    const float gate = ease(cue.kickMix / 0.65f);
+    const float strength = params.impactStrength * gain * accent *
+        (0.26f + 0.48f * recovered + 0.38f * surprise) * (0.08f + gate) *
+        (1 - 0.38f * expansion);
+    const float power = std::min(1.45f, strength);
+    if (power < 0.08f) return;
+    sinceKick = 0;
+    const float spin = seed + float(++beat) * 2.39996323f;
+    const vec2 start(0.23f * std::sin(spin * 0.77f), 0.11f + 0.18f * std::cos(spin));
+    // Favor fresh impulses, without rewinding the previous ones.
+    auto& slot = *std::min_element(bursts.begin(), bursts.end(), [](const Burst& x, const Burst& y) {
+        return x.power * std::exp(-2.5f*x.age) < y.power * std::exp(-2.5f*y.age);
+    });
+    slot = {0, power, spin, start};
+    if (power > 0.38f || expansion < 0.10f) focusTarget = start;
+    flash = std::max(flash, power);
+    front = 0;
+    recoil += (6.5f + 10.5f * ease(power)) * power * (1.0f - 0.80f * expansion);
+    nextShape += (0.19f + 0.91f * power) * (0.83f + 0.17f * std::sin(spin));
+}
+
+void Ribbons::update(const SceneStep& s) {
+    const float dt = s.dt;
+    const auto& a = s.audio;
+    const auto cue = s.idle ? cueAt(10,10) : cueAt(s.seconds, s.remaining);
+    const float gain = s.controls.intensity;
+    const float rise = sat(a.energyRate * 0.49f);
+    const float drop = sat(-a.energyRate * 0.62f + (a.longEnergy - a.shortEnergy) * 1.4f);
+    const float level = ease((a.shortEnergy - 0.075f) / 0.68f);
+    const float sustain = ease((a.longEnergy - 0.10f) / 0.65f);
+    for (int i = 0; i < 4; ++i)
+        bands[i] = follow(bands[i], a.energy[i] * level, dt, 0.105f - i * 0.024f);
+
+    flux = follow(flux, sat(0.047f * a.spectralFlux + 0.44f * a.hitStrength), dt, 0.052f);
+    const float drive = cue.base + cue.kickMix * (0.54f * a.kickActivity + 0.37f * a.kick);
+    intensity = follow(intensity, std::min(2.5f, gain * drive), dt, 0.085f);
+    energy = follow(energy, 0.65f * level + 0.35f * sustain, dt, 0.095f);
+    const float lift = sat((drive - 0.46f) / 0.78f);
+    const float target = sat((0.22f * level + 0.59f * sustain + 0.22f * rise + 0.22f * flux)
+        * lift * gain + 0.21f * a.kickActivity * cue.kickMix);
+    activity = follow(activity, target, dt, target > activity ? 0.31f : 0.53f);
+    repose = follow(repose, 1 - activity, dt, 0.95f);
+
+    sinceKick += dt;
+    front += dt * 3.85f;
+    flash *= std::exp(-dt / 0.115f);
+    for (auto& event : bursts) {
+        if (event.power <= 0) continue;
+        event.age += dt * (event.age < 0.32f ? 1 : params.reconstructionSpeed);
+        if (event.age > 1.95f) event.power = 0;
     }
-    pulse += (audio.hitStrength - pulse) * (1.0f - std::exp(-dt / 0.09f));
-    // Change the speed along a continuous trajectory. Fixed-size midpoint
-    // steps keep the chaotic integrator independent of the display frame rate.
-    phase += dt * intensity * (0.30f + 0.65f * motion[1] + 0.74f * motion[2]);
-    flowRemainder += dt * intensity * (0.13 + 0.07 * motion[1] + 0.17 * accent);
-    constexpr double h = 0.003;
-    while (flowRemainder >= h) {
-        for (auto& v : flow) {
-            const auto mid = v + float(h * 0.5) * velocity(v);
-            v += float(h) * velocity(mid);
+    if (a.kickOnset) strike(a, cue, gain);
+
+    // A damped radial impulse separates attack from the slower pull back.
+    // Integration runs at audio-hop cadence. Subdivide slow idle frames too.
+    float remaining = dt;
+    while (remaining > 0) {
+        const float h = std::min(remaining, 0.005f);
+        const float speed = recoil > 0 ? 1 : params.reconstructionSpeed;
+        const float spring = (recoil > 0 ? 22.0f : 11.0f) * speed * speed;
+        recoil += h * (-spring * expansion - 9.0f * speed * recoil);
+        expansion = std::clamp(expansion + h * recoil, 0.0f, 1.0f);
+        if (expansion >= 1 && recoil > 0) recoil = 0;
+        remaining -= h;
+    }
+    focus += (focusTarget - focus) * (1 - std::exp(-dt / 0.046f));
+    const float returnSignal = sat(-recoil * 0.36f + drop * (0.2f + 0.74f * activity) +
+        a.kickActivity * sat(cue.kickMix) * ease((sinceKick - 0.36f) * 2.2f));
+    returning = follow(returning, returnSignal, dt, 0.35f / params.reconstructionSpeed);
+    shape = follow(shape, nextShape, dt, 0.64f / params.reconstructionSpeed);
+
+    mix.impact = ease(expansion);
+    mix.gather = (1 - mix.impact) * ease(returning * 1.15f);
+    mix.torsion = (1 - mix.impact - mix.gather) * ease(activity * 1.32f);
+    mix.still = std::max(0.0f, 1 - mix.torsion - mix.impact - mix.gather);
+    clock += dt * params.motionSpeed * (0.22f + 0.67f * intensity)
+        * (0.48f + 0.54f * bands[1] + 0.34f * bands[2] + 0.23f * flux + 0.57f * flash);
+}
+
+glm::vec3 Ribbons::spine(float u, int family) const {
+    // u runs from -1 to 1 along a strand. The four fields use corresponding
+    // material coordinates, so a loose strand stays attached as it reforms.
+    const float f = float(family);
+    const float k = f * 2.39996323f + seed;
+    const float dir = family % 2 ? -1.0f : 1.0f;
+    const float t = clock;
+    const float p = dir * t * (0.48f + 0.059f * f) + k;
+    const float a = k + shape;
+    const float drift = std::sin(0.29f*t + seed);
+    const float breath = 0.04f * std::sin(4.6f*u + 1.2f*t + f);
+    const float size = 0.68f + 0.28f * bands[0] + 0.13f * energy;
+    const float n = glm::perlin(vec3(1.8f*u + f, 0.42f*t, seed + 0.17f*shape));
+    const float rough = params.turbulence * n;
+
+    vec3 quiet(2.05f*u, 0.18f * std::sin(3.7f*u + 0.68f*t) + 0.14f * drift
+        + (0.052f + 0.052f * bands[1]) * std::sin(5.4f*u + p) + breath + 0.04f * rough,
+        0.51f * std::cos(k + 2.3f*u) + 0.19f * std::sin(p));
+    const vec2 tilt = rotate2(vec2(quiet), 0.12f * std::cos(0.32f*t + shape) - 0.06f);
+    quiet.x = tilt.x;
+    quiet.y = tilt.y;
+
+    const float theta = 3.0f*u + 0.8f*t + 0.54f*shape;
+    const float shear = rough * (0.09f + 0.22f * bands[2] + 0.065f * flux);
+    vec3 fold(1.62f*u + 0.52f * std::sin(theta + 1.3f * std::cos(p)) +
+        0.31f * std::sin(6.0f*u + a + 0.42f*t) + shear,
+        0.41f * std::sin(3.8f*u + k + 0.66f*t) + 0.27f * std::cos(theta - 0.74f*p)
+        + 0.27f * std::sin(6.25f*u + 0.75f*p + shape) + shear,
+        0.60f * std::sin(4.5f*u + a - 0.44f*t) + 0.28f * std::sin(p + u));
+    // Travelling vortices have separate centers and opposite circulation.
+    for (float side : {-1.0f, 1.0f}) {
+        const vec2 eye(0.56f*side + 0.32f * std::sin(0.6f*t + side + shape),
+                       0.32f * std::cos(0.77f*t + 2.1f*side));
+        const vec2 d = vec2(fold) - eye;
+        const float spin = side * (1.9f + 1.75f*bands[1] + 0.94f*flux) *
+            std::exp(-glm::dot(d, d) * (2.6f + 0.56f*fold.z)) * params.turbulence;
+        const auto bent = eye + rotate2(d, spin);
+        fold = vec3(bent, fold.z + 0.16f * std::sin(spin));
+    }
+    fold *= size;
+
+    // Converging, braided S-curve. The accumulated shape offset survives a kick.
+    const float winding = 5.5f*u + 0.90f*t + k + 0.77f*shape;
+    const float radius = (0.055f + 0.27f * std::abs(u)) * (0.74f + 0.2f * std::sin(p));
+    const vec2 funnel = rotate2({1.68f*u + 0.22f*std::sin(winding)*u,
+        0.44f*std::sin(3.74f*u + 0.66f*std::sin(t*0.62f + shape))
+        + radius*std::cos(winding) + 0.10f*rough}, -0.33f * std::sin(0.35f*t + 0.83f*shape));
+    const vec3 gather(funnel, radius * 2.2f * std::sin(winding));
+
+    // A radial shock front travels through a curved fan of separate bundles.
+    const float r = std::abs(u);
+    const float crest = std::exp(-85.0f * (r - front) * (r - front));
+    const float yaw = (f + 0.23f * std::sin(k)) * (Tau / (2 * Bundles)) + 0.29f*shape
+        + 0.47f*std::sin(4.9f*r + 0.68f*t + k) + dir * r * 0.56f + 0.22f*rough;
+    const float reach = u * (1.35f + params.dispersionForce * (0.96f + 0.2f*std::cos(p) + 0.22f*crest));
+    const vec2 outward = rotate2({reach, 0.04f*rough}, yaw);
+    const vec3 blast(focus + vec2(outward.x * 1.15f, outward.y * 0.72f), 0.75f*u*std::cos(p + 3*u));
+    return quiet * mix.still + fold * mix.torsion + blast * mix.impact + gather * mix.gather;
+}
+
+void Ribbons::buildPaths() {
+    for (int f = 0; f < Bundles; ++f) {
+        auto* center = field.data() + f * 3 * Samples;
+        for (int i = 0; i < Samples; ++i) {
+            const float u = 2.0f*i / Steps - 1;
+            center[i] = vec4(spine(u, f), u);
         }
-        flowRemainder -= h;
-    }
-}
 
-void Ribbons::setTrailDuration(float seconds) {
-    trailDuration = std::clamp(seconds, 0.0f, 1.0f);
-    if (trailDuration == 0.0f) history.clear();
+        // Transport a local frame along the spine before applying material
+        // twist. This keeps the narrow edge continuous through inflections.
+        vec3 up(0,1,0);
+        const float k = seed + 2.39996323f * f;
+        const float dir = f % 2 ? -1.0f : 1.0f;
+        for (int i = 0; i < Samples; ++i) {
+            const auto delta = vec3(center[std::min(i+1,Steps)] - center[std::max(i-1,0)]);
+            const vec3 tangent = glm::normalize(delta + vec3(1.e-7f, 0, 0));
+            if (std::abs(glm::dot(up, tangent)) > 0.999f)
+                up = std::abs(tangent.z) < 0.9f ? vec3(0,0,1) : vec3(1,0,0);
+            const vec3 b = glm::normalize(glm::cross(tangent, up));
+            up = glm::cross(b, tangent);
+            const float u = center[i].w;
+            const float turn = 4.8f*u + k + dir*clock*(0.7f + f*0.05f) + shape;
+            const float twist = turn + (0.6f + bands[1]) * std::sin(3.1f*u + 0.75f*turn)
+                + params.turbulence * (0.21f + 0.38f*bands[2]) * std::sin(8.3f*u - clock + k);
+            const float fold = 0.66f + 0.33f * std::cos(5.5f*u + 0.7f*k + 0.58f*clock);
+            const float width = (0.047f + 0.066f * energy + 0.13f * mix.torsion
+                + 0.13f * mix.gather + 0.28f * mix.impact * (0.28f + std::abs(u)))
+                * fold * (1.0f + 0.14f * std::sin(k)) * (1 + 0.25f * bands[0]);
+            const float c = std::cos(twist), s = std::sin(twist);
+            center[Samples + i] = vec4(width * (c*up + s*b), width);
+            center[2*Samples + i] = vec4(width * (c*b - s*up), twist);
+        }
+    }
 }
 
 void Ribbons::endFrame(const SceneStep& frame) {
-    setTrailDuration(frame.controls.trailSeconds);
-    updateContours(frame.dt, frame.audio);
-}
-
-void Ribbons::updateContours(float dt, const AudioFeatures& audio) {
-    lines.clear();
-    const float bass = motion[0], body = motion[1], edge = motion[2], air = motion[3];
-    const float drive = std::sqrt(intensity);
-    const float fold = drive * (0.26f + 0.43f * body + 0.23f * edge + 0.16f * colorLift);
-    const float surge = accent * (0.25f + 0.75f * colorLift);
-    const float texture = (0.018f + 0.08f * air + 0.035f * edge) * drive;
-
-    // Store positions rather than screen pixels. Resizing and changing the
-    // export resolution do not stretch a previous image or feed the HUD back.
-    for (auto& slice : history) slice.age += dt;
-    while (!history.empty() && history.back().age >= trailDuration) history.pop_back();
-    if (!history.empty() && (dt <= 0 || (history.size() > 1 && history[1].age < 1.0f / 90.0f)))
-        history.pop_front();
-    history.emplace_front();
-    auto& sample = history.front().traces;
-
-    for (int f = 0; f < Families; ++f) {
-        const auto v = flow[f] + float(flowRemainder) * velocity(flow[f]);
-        const float sign = f % 2 ? -1.0f : 1.0f;
-        const float t = sceneSeed + 5.31f * f + phase * (0.49f + 0.103f * f);
-        const float drift = ofSignedNoise(t * 0.35f, f + 0.3f);
-        const float shear = ofClamp((v.z - 24.0f) * 0.051f, -1.0f, 1.0f);
-        const float lean = sign * 0.36f * shear + 0.42f * drift;
-        const float c = std::cos(lean), s = std::sin(lean);
-        const float opacity = f < 3 ? 1.0f : 0.29f + 0.71f * colorLift;
-        const float spread = 0.87f + 0.15f * bass + 0.14f * surge;
-        const glm::vec2 center(0.029f * v.x + 0.13f * drift, 0.014f * v.y);
-        const float time = sign * phase * (0.74f + 0.12f * f) + f * 2.11f;
-        // A moving vortex only catches nearby sections of a strand on a kick.
-        const glm::vec2 vortex(0.78f * std::sin(0.71f * t), 0.44f * std::cos(0.93f * time));
-        const float torque = sign * (0.32f * edge + 0.58f * colorLift + 1.80f * surge)
-            * (0.74f + 0.26f * std::cos(time));
-
-        // Each strand is open, with independent travelling folds along its
-        // length. The two ends taper away instead of closing into a circle.
-        std::array<glm::vec2, Layers> previous{};
-        for (int i = 0; i < Segments; ++i) {
-            const float u = i / float(Segments - 1);
-            const float a = (u - 0.5f) * Tau;
-            const float tip = ease(std::min(u, 1.0f - u) * 7.0f);
-            const float n = glm::perlin(glm::vec3(u * 4.2f, t * 0.61f, 1.3f * f + sceneSeed));
-            const float fine = ofSignedNoise(u * 11.0f, t * 1.35f, 2.7f * f);
-            const float curl = std::sin(a * (2.1f + 0.31f * f) - time + n * 2.4f);
-            const float wave = std::sin(a * 1.6f + time * 0.61f + shear * 1.8f);
-            const float bend = fold * (0.74f * n + 0.48f * curl);
-            const float pinch = surge * std::sin(2.0f * a + t + 0.13f * v.y);
-            const float depth = std::cos(a * 1.39f + time * 0.72f + bend) + 0.34f * shear;
-            const float x = 0.90f * std::sin(a * (0.91f + 0.094f * f) + time * 0.46f + bend)
-                + 0.36f * wave + 0.26f * sign * a / Tau + 0.22f * pinch;
-            const float y = 0.57f * std::sin(a * (1.54f + 0.18f * f) - time * 0.69f
-                + 0.78f * shear + 0.57f * bend) + 0.25f * bend + texture * fine + 0.21f * pinch;
-            const float twist = a * 2.35f + time * 0.73f + 2.6f * n + 0.15f * v.x;
-            const float width = (0.11f + 0.20f * fold + 0.15f * pulse) * (0.65f + 0.35f * wave);
-            const glm::vec2 across = width * glm::vec2(std::cos(twist), std::sin(twist + bend));
-            const float projection = spread / (1.0f - 0.18f * depth);
-            const int bin = 1 + (i * (1 << f)) % (NumBands - 1);
-            const float detail = std::min(1.0f, 22.0f * audio.spectrum[bin]);
-            const float light = tip * opacity * ofClamp(0.86f + 0.40f * depth + 0.3f * detail, 0.24f, 1.2f);
-            const auto ink = palette[f].getLerped(ofFloatColor::white,
-                ofClamp(0.19f + 0.24f * depth + 0.14f * detail, 0.0f, 0.55f));
-
-            for (int l = 0; l < Layers; ++l) {
-                const float offset = l / float(Layers - 1) - 0.5f;
-                const glm::vec2 q = glm::vec2(x, y) + offset * across;
-                const glm::vec2 d = center - vortex + projection * glm::vec2(q.x * c - q.y * s, q.x * s + q.y * c);
-                const float angle = torque * std::exp(-3.6f * glm::dot(d, d));
-                const glm::vec2 p = vortex + std::cos(angle) * d + std::sin(angle) * glm::vec2(-d.y, d.x);
-                if (l == Layers - 1 && i % Spacing == 0)
-                    sample[f * Samples + i / Spacing] = {p, light};
-                auto color = ink;
-                color.a = light * (l == Layers - 1 ? 0.86f : l == 0 ? 0.54f : 0.24f);
-                if (i > 0) segment(lines, previous[l], p, color);
-                if (l > 0 && i % 6 == 0) {
-                    color.a = 0.14f * light;
-                    segment(lines, previous[l - 1], p, color);
-                }
-                previous[l] = p;
-            }
-        }
-    }
-    updateTrails();
-}
-
-void Ribbons::updateTrails() {
-    // The moving edge sweeps out a translucent surface. A second, sparser
-    // set of lines follows individual points through that same surface.
-    const size_t count = history.size();
-    if (count < 2 || trailDuration <= 0) return;
-    constexpr int stride = Families * Samples;
-    constexpr int interval = 3;
-    constexpr int tracks = (Samples + interval - 1) / interval;
-    constexpr int wires = Families * tracks;
-    auto& faces = veil.getIndices();
-    auto& edges = streaks.getIndices();
-    const size_t triangles = (count - 1) * Families * (Samples - 1) * 2;
-    if (faces.size() != 3 * triangles) {
-        edges.resize((count - 1) * wires * 2);
-        faces.resize(triangles * 3);
-        size_t e = 0, k = 0;
-        for (int j = 0; j < int(count) - 1; ++j) {
-            for (int f = 0; f < Families; ++f) {
-                for (int i = 0; i < Samples - 1; ++i) {
-                    const int a = j * stride + f * Samples + i;
-                    const int b = a + stride;
-                    faces[k++] = a; faces[k++] = b; faces[k++] = a + 1;
-                    faces[k++] = a + 1; faces[k++] = b; faces[k++] = b + 1;
-                }
-            }
-            for (int i = 0; i < wires; ++i) {
-                edges[e++] = j * wires + i;
-                edges[e++] = (j + 1) * wires + i;
-            }
-        }
-    }
-    auto& vertices = veil.getVertices();
-    auto& colors = veil.getColors();
-    auto& wireVertices = streaks.getVertices();
-    auto& wireColors = streaks.getColors();
-    vertices.resize(count * stride);
-    colors.resize(count * stride);
-    wireVertices.resize(count * wires);
-    wireColors.resize(count * wires);
-    size_t p = 0, w = 0;
-    for (const auto& slice : history) {
-        const float age = slice.age / trailDuration;
-        const float fade = (1.0f - age) * (1.0f - age) * std::exp(-0.38f * age);
-        for (int f = 0; f < Families; ++f) {
-            auto ink = palette[f].getLerped(ofFloatColor(0.15f, 0.13f, 0.46f), age * 0.68f);
-            for (int i = 0; i < Samples; ++i) {
-                const auto& trace = slice.traces[f * Samples + i];
-                const float alpha = trace.weight * fade;
-                vertices[p] = glm::vec3(trace.position, 0.0f);
-                ink.a = 0.092f * alpha;
-                colors[p] = ink;
-                if (i % interval == 0) {
-                    wireVertices[w] = vertices[p];
-                    ink.a = 0.40f * alpha;
-                    wireColors[w++] = ink;
-                }
-                ++p;
-            }
-        }
-    }
+    trailSeconds = frame.controls.light.trailSeconds;
+    buildPaths();
 }
 
 void Ribbons::draw(int width, int height) {
-    ofClear(5, 7, 12, 255);
-    const float side = float(std::min(width, height));
-    const float scale = side * 0.416f;
-    ofPushStyle();
-    ofPushMatrix();
-    ofTranslate(width * 0.5f, height * 0.5f);
-    ofScale(scale, scale);
+    paths.loadData(&field.front().x, Samples, 3 * Bundles, GL_RGBA);
     ofEnableBlendMode(OF_BLENDMODE_ADD);
-    ofSetColor(255);
-    if (history.size() > 1 && trailDuration > 0) {
-        veil.draw();
-        ofSetLineWidth(std::max(1.0f, side / 1350.0f));
-        streaks.draw();
+    const float aspect = float(width) / height;
+    const float px = 2.0f / height;
+    const int count = std::max(8, int(100 * params.fiberDensity));
+    const float brightness = (0.28f + 0.46f * activity + 0.26f * energy) *
+        (0.62f + 0.38f * intensity);
+    auto bind = [&](ofShader& shader) {
+        shader.begin();
+        shader.setUniformTexture("paths", paths, 0);
+        shader.setUniform1f("aspect", aspect);
+        shader.setUniform1f("px", px);
+        shader.setUniform1f("scale", params.geometryScale);
+        shader.setUniform1f("time", clock);
+        shader.setUniform1f("seed", seed);
+        shader.setUniform1f("light", brightness);
+        shader.setUniform1f("force", params.dispersionForce);
+        shader.setUniform1f("split", params.fragmentation);
+    };
+    bind(silk);
+    silk.setUniform4f("phases", mix.still, mix.impact, mix.torsion, mix.gather);
+    silk.setUniform4f("sound", bands[0], bands[1], bands[2], bands[3]);
+    silk.setUniform4f("pulse", flash, front, flux, activity);
+    silk.setUniform1f("turbulence", params.turbulence);
+    silk.setUniform1i("density", count);
+    silk.setUniform1i("layer", 0);
+    sheet.drawInstanced(OF_MESH_FILL, Bundles);
+    silk.setUniform1i("layer", 1);
+    filament.drawInstanced(OF_MESH_FILL, Bundles * count);
+    silk.setUniform1i("layer", 2);
+    mote.drawInstanced(OF_MESH_FILL, Bundles * count);
+    silk.end();
+
+    bind(sparks);
+    sparks.setUniform1f("trailSeconds", trailSeconds);
+    for (const auto& event : bursts) {
+        if (event.power <= 0) continue;
+        sparks.setUniform2f("origin", event.origin);
+        sparks.setUniform3f("eventData", event.age, event.power, event.spin);
+        const int pieces = int((65 + 390 * event.power) * params.fiberDensity);
+        if (trailSeconds > 0.0f) {
+            sparks.setUniform1i("layer", 3);
+            ray.drawInstanced(OF_MESH_FILL, pieces);
+        }
+        sparks.setUniform1i("layer", 4);
+        mote.drawInstanced(OF_MESH_FILL, pieces);
     }
-    ofSetLineWidth(std::max(1.0f, side / 850.0f));
-    lines.draw();
-    ofPopMatrix();
-    ofPopStyle();
+    sparks.end();
 }

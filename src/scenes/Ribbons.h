@@ -2,13 +2,11 @@
 #include "ofMain.h"
 #include "IScene.h"
 #include <array>
-#include <deque>
-#include <filesystem>
 #include <vector>
 
 class Ribbons final : public IScene {
 public:
-    Ribbons();
+    explicit Ribbons(const ofJson& preset);
     void loadTrack(const std::filesystem::path& wav) override;
     void reset(const SceneControls& controls) override;
     void update(const SceneStep& step) override;
@@ -17,35 +15,41 @@ public:
     float drive() const override { return intensity; }
 
 private:
-    static constexpr int NumBands = AudioFeatures::BinCount;
-    static constexpr int Families = 5, Layers = 5, Segments = 320;
-    float sceneSeed = 0.0f;
-
-    std::array<float, 4> motion{};
-    float pulse = 0, accent = 0;
+    static constexpr int Bundles = 8;
+    static constexpr int Steps = 448;
+    static constexpr int Samples = Steps + 1;
+    struct Parameters {
+        float geometryScale, motionSpeed, fiberDensity, turbulence;
+        float impactStrength, fragmentation, dispersionForce, reconstructionSpeed;
+    } params;
     struct Cue { float seconds, base, kickMix; };
     std::vector<Cue> cues;
-    float colorLift = 0;
     Cue cueAt(float time, float remaining) const;
-    float intensity = 1, phase = 0;
-    std::array<glm::vec3, Families> flow{};
-    double flowRemainder = 0;
-    ofMesh lines, veil, streaks;
 
-    static constexpr int Spacing = 2;
-    static constexpr int Samples = Segments / Spacing;
-    struct Trace {
-        glm::vec2 position;
-        float weight;
+    // Continuous state: the four weights sum to one, and multiple impulses
+    // can be in flight while the primary ribbon is re-forming.
+    struct Phases {
+        float still = 1, impact = 0, torsion = 0, gather = 0;
+    } mix;
+    struct Burst {
+        float age = 0, power = 0, spin = 0;
+        glm::vec2 origin{0};
     };
-    struct Slice {
-        std::array<Trace, Samples * Families> traces;
-        float age = 0;
-    };
-    std::deque<Slice> history;
-    float trailDuration = 0.65f;
+    std::array<Burst, 8> bursts{};
+    int beat = 0;
+    float trailSeconds = 0;
+    float seed = 0, intensity = 1, clock = 0, shape = 0, nextShape = 0;
+    float sinceKick = 20, repose = 0, expansion = 0, recoil = 0, returning = 0;
+    float flash = 0, front = 0, flux = 0, energy = 0, activity = 0;
+    std::array<float,4> bands{};
+    glm::vec2 focus{0}, focusTarget{0};
+    void strike(const AudioFeatures& audio, const Cue& cue, float gain);
 
-    void setTrailDuration(float seconds);
-    void updateContours(float dt, const AudioFeatures& audio);
-    void updateTrails();
+    // Each row trio holds the 3D spine and the two axes of a moving cross-section.
+    std::vector<glm::vec4> field;
+    ofTexture paths;
+    ofShader silk, sparks;
+    ofVboMesh sheet, filament, mote, ray;
+    void buildPaths();
+    glm::vec3 spine(float u, int family) const;
 };

@@ -20,6 +20,7 @@ private:
     std::shared_ptr<PcmPlayer> player;
     std::unique_ptr<SceneRenderer> preview;
     ofMesh hudShade;
+    ofJson preset;
     ExportSettings settings;
     std::unique_ptr<OfflineExport> job;
     bool batch = false, paused = false, showHud = true;

@@ -9,7 +9,7 @@ public:
     static constexpr int Hop = Size / 4;
 
     AudioAnalyzer();
-    void reset();
+    void reset(float sensitivity = 1.0f);
     void prime(AudioView audio);
     void advance(AudioView audio, int64_t center, float dt);
     void idle(float dt);
@@ -28,11 +28,13 @@ private:
     Spectrum previousLog{};
     std::array<float, 4> peaks{};
     float fluxMean = 0, fluxDeviation = 0, cooldown = 0;
+    float kickSensitivity = 1;
     float bassFloor = 0, kickCooldown = 0;
 
     static float sample(const uint8_t* p, int bytes);
     void transform();
     void analyzeAt(AudioView audio, int64_t center, float dt);
     void analyze(const float* fft, float hzPerBin, float dt);
+    void updateEnergy(float power, float dt);
     void decayEvents(float dt);
 };

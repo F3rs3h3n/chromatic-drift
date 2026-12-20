@@ -1,8 +1,10 @@
 #include "ofApp.h"
 #include "audio/PcmPlayer.h"
+#include "common/Settings.h"
 #include "scenes/Ribbons.h"
 #include <algorithm>
 #include <iostream>
+#include <fstream>
 #include <commdlg.h>
 
 namespace fs = std::filesystem;
@@ -37,12 +39,29 @@ ofApp::ofApp(ExportSettings options) : settings(std::move(options)), batch(!sett
 // Both entry points select a fresh instance here. Track-specific choices
 // and scene constructor parameters belong in this function.
 std::unique_ptr<IScene> ofApp::createScene(const fs::path& /*track*/) const {
-    return std::make_unique<Ribbons>();
+    return std::make_unique<Ribbons>(preset);
 }
 
 void ofApp::setup() {
     ofSetWindowTitle("Chromatic Drift");
     ofEnableAntiAliasing();
+    std::ifstream config(ofFilePath::getCurrentExeDirFS() / "data/ribbons.json");
+    if (config) {
+        try { config >> preset; }
+        catch (const std::exception& e) {
+            ofLogWarning("Preset") << e.what();
+            preset = ofJson::object();
+        }
+    }
+    auto& c = settings.controls;
+    c.intensity = readSetting(preset, "globalIntensity", c.intensity, 0.2f, 2.0f);
+    intensitySteps = int(std::round(10 * c.intensity));
+    c.intensity = intensitySteps * 0.1f;
+    c.kickSensitivity = readSetting(preset, "kickSensitivity", c.kickSensitivity, 0.25f, 4);
+    c.light.bloomStrength = readSetting(preset, "bloomStrength", c.light.bloomStrength, 0, 4);
+    c.light.bloomRadius = readSetting(preset, "bloomRadius", c.light.bloomRadius, 0.25f, 3);
+    c.light.exposure = readSetting(preset, "exposure", c.light.exposure, 0.1f, 4);
+    c.light.trailSeconds = readSetting(preset, "trailDuration", c.light.trailSeconds, 0, 3);
     if (batch) {
         beginExport();
         return;
@@ -50,9 +69,7 @@ void ofApp::setup() {
     ofSetFrameRate(60);
     ofSetVerticalSync(true);
     player = std::make_shared<PcmPlayer>();
-    auto idle = settings.controls;
-    idle.seed = ofRandom(100.0f);
-    preview = std::make_unique<SceneRenderer>(createScene({}), fs::path{}, idle);
+    preview = std::make_unique<SceneRenderer>(createScene({}), fs::path{}, settings.controls);
     hudShade.setMode(OF_PRIMITIVE_TRIANGLE_STRIP);
     for (float y : {0.0f, 46.0f, 104.0f}) {
         for (float x : {0.0f, 1.0f}) {
@@ -184,7 +201,7 @@ void ofApp::drawHud() {
         ofDrawRectangle(x, 43, 25 * energy[i], 3);
     }
 
-    const auto duration = settings.controls.trailSeconds;
+    const auto duration = settings.controls.light.trailSeconds;
     const auto trails = duration > 0 ? ofToString(duration, 2) + "s" : "off";
     ofDrawBitmapString("E: Export MP4   S: Size   T: FPS     " + settings.format()
         + "     V: Trails " + trails, 22, 68);
@@ -216,7 +233,7 @@ void ofApp::keyPressed(int key) {
             beginExport();
             break;
         case 'v': case 'V': {
-            auto& duration = settings.controls.trailSeconds;
+            auto& duration = settings.controls.light.trailSeconds;
             duration = duration == 0 ? 0.30f : duration < 0.5f ? 0.65f : duration < 1.0f ? 1.0f : 0.0f;
             break;
         }

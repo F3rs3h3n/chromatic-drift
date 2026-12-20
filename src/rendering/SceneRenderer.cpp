@@ -13,12 +13,16 @@ SceneRenderer::SceneRenderer(std::unique_ptr<IScene> selected, const std::filesy
 
 void SceneRenderer::reset(const SceneControls& controls) {
     lastSample = -1;
-    analyzer.reset();
+    analysisSample = 0;
+    analyzer.reset(controls.kickSensitivity);
+    frameFeatures = {};
+    look = controls.light;
+    lighting.reset();
+    elapsedSinceDraw = 0;
     scene->reset(controls);
 }
 
 void SceneRenderer::advance(AudioView audio, int64_t now, const SceneControls& controls, Mode mode) {
-    constexpr int Hop = AudioAnalyzer::Hop;
     if (!audio.valid()) return;
     now = std::clamp<int64_t>(now, 0, audio.frames - 1);
     if (now < lastSample) reset(controls);
@@ -26,36 +30,50 @@ void SceneRenderer::advance(AudioView audio, int64_t now, const SceneControls& c
         lastSample = 0;
         analyzer.prime(audio);
     }
-    const auto stepAt = [&](int64_t sample, float dt) -> SceneStep {
-        return {analyzer.features(), controls, dt, float(sample) / audio.rate,
-                float(audio.frames - sample) / audio.rate};
-    };
+
     const float elapsed = float(now - lastSample) / audio.rate;
-    // Only live playback may skip a backlog (e.g. after a file picker).
-    // Every output frame ends with an FFT window centered on its exact sample.
-    if (mode == Mode::Preview) lastSample = std::max(lastSample, now - 12 * Hop);
-    const int64_t start = lastSample;
-    const int64_t span = now - start;
-    const int64_t steps = (span + Hop - 1) / Hop;
-    for (int64_t i = 1; i <= steps; ++i) {
-        const int64_t center = start + span * i / steps;
-        const float dt = float(center - lastSample) / audio.rate;
-        analyzer.advance(audio, center, dt);
-        scene->update(stepAt(center, dt));
-        lastSample = center;
+    // Anchor analysis to the PCM timeline. A change of FPS must not move the
+    // onset detector's windows, or it can change every subsequent impulse.
+    const int64_t hop = std::clamp(audio.rate / 240, 1, AudioAnalyzer::Hop);
+    if (mode == Mode::Preview && now - analysisSample > 12 * AudioAnalyzer::Hop)
+        analysisSample = (now / hop - 12) * hop;
+    while (analysisSample + hop <= now) {
+        analysisSample += hop;
+        const float dt = float(hop) / audio.rate;
+        analyzer.advance(audio, analysisSample, dt);
+        scene->update({analyzer.features(), controls, dt, float(analysisSample) / audio.rate,
+                       float(audio.frames - analysisSample) / audio.rate});
     }
-    scene->endFrame(stepAt(now, elapsed));
+    // At non-integral frame boundaries, analyze the exact frame sample on a
+    // copy. This read-only measurement cannot retrigger a simulated event.
+    if (now != analysisSample) {
+        auto sampleAnalyzer = analyzer;
+        sampleAnalyzer.advance(audio, now, float(now - analysisSample) / audio.rate);
+        frameFeatures = sampleAnalyzer.features();
+    } else {
+        frameFeatures = analyzer.features();
+    }
+    lastSample = now;
+    look = controls.light;
+    elapsedSinceDraw += elapsed;
+    scene->endFrame({frameFeatures, controls, elapsed, float(now) / audio.rate,
+                     float(audio.frames - now) / audio.rate});
 }
 
 void SceneRenderer::idle(float dt, const SceneControls& controls) {
     analyzer.idle(dt);
+    frameFeatures = analyzer.features();
+    elapsedSinceDraw += dt;
+    look = controls.light;
     const SceneStep idleStep{analyzer.features(), controls, dt, 0, 0, true};
     scene->update(idleStep);
     scene->endFrame(idleStep);
 }
 
 void SceneRenderer::draw(int width, int height) {
-    // Both targets pass through here. Future post-processing can wrap this
-    // draw before the preview HUD or the offline framebuffer readback.
+    if (width <= 0 || height <= 0) return;
+    lighting.begin(width, height);
     scene->draw(width, height);
+    lighting.finish(look, elapsedSinceDraw);
+    elapsedSinceDraw = 0;
 }

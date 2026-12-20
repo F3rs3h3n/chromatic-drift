@@ -9,6 +9,8 @@ struct AudioFeatures {
     Spectrum spectrum{};
     float hzPerBin = 0;
     std::array<float, 4> energy{}; // <180, 180-850, 850-4200, 4200-20000 Hz
+    float shortEnergy = 0, longEnergy = 0, energyRate = 0;
+    float subBass = 0;
     float spectralFlux = 0;
     bool transient = false;
     float hitStrength = 0;
