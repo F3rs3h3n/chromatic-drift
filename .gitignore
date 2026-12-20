@@ -1,0 +1,37 @@
+# Audio and video assets
+*.wav
+*.mp3
+*.flac
+*.aif
+*.aiff
+*.mp4
+*.mov
+*.mkv
+*.avi
+
+# Export artifacts
+*.partial
+*.partial.log
+
+# Visual Studio
+.vs/
+Debug/
+Release/
+x64/
+obj/
+*.user
+*.suo
+*.pdb
+*.ilk
+
+# openFrameworks build output
+bin/*
+!bin/data/
+
+# External binaries
+ffmpeg.exe
+ffprobe.exe
+
+# OS files
+.DS_Store
+Thumbs.db

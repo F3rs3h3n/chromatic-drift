@@ -1,0 +1,23 @@
+{
+  "cues": [
+    { "seconds":   0.00, "base": 0.56, "kickMix": 0.05 },
+    { "seconds":  15.00, "base": 0.76, "kickMix": 0.10 },
+    { "seconds":  42.00, "base": 0.94, "kickMix": 0.15 },
+    { "seconds":  68.00, "base": 0.80, "kickMix": 0.16 },
+    { "seconds":  81.50, "base": 0.91, "kickMix": 0.12 },
+    { "seconds":  88.00, "base": 0.48, "kickMix": 0.06 },
+    { "seconds":  90.10, "base": 0.70, "kickMix": 0.20 },
+    { "seconds":  93.70, "base": 0.39, "kickMix": 0.00 },
+    { "seconds":  94.64, "base": 0.46, "kickMix": 0.03 },
+    { "seconds":  94.82, "base": 0.91, "kickMix": 1.00 },
+    { "seconds": 110.00, "base": 1.06, "kickMix": 1.05 },
+    { "seconds": 129.00, "base": 0.93, "kickMix": 0.93 },
+    { "seconds": 143.00, "base": 1.02, "kickMix": 1.10 },
+    { "seconds": 152.00, "base": 0.85, "kickMix": 0.84 },
+    { "seconds": 173.00, "base": 1.00, "kickMix": 1.00 },
+    { "seconds": 181.00, "base": 0.78, "kickMix": 0.22 },
+    { "seconds": 197.00, "base": 0.85, "kickMix": 0.12 },
+    { "seconds": 207.00, "base": 0.59, "kickMix": 0.08 },
+    { "seconds": 217.29, "base": 0.22, "kickMix": 0.00 }
+  ]
+}
