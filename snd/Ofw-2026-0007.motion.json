@@ -1,0 +1,33 @@
+{
+  "jumpHeight": 1.0,
+  "swing": 1.0,
+  "rippleStrength": 1.0,
+  "seedLight": 1.0,
+  "trebleResponse": 1.0,
+  "fixedCamera": false,
+  "cues": [
+    { "name": "start", "seconds": 0 },
+    { "name": "pullBack", "seconds": 30.17 },
+    { "name": "highJump", "seconds": 52.8 },
+    { "name": "orrery", "seconds": 60.33 },
+    { "name": "macro", "seconds": 94.27 },
+    { "name": "overhead", "seconds": 120.67 },
+    { "name": "previewWater", "seconds": 145.18 },
+    { "name": "inside", "seconds": 158.38 },
+    { "name": "inversion", "seconds": 188.55 },
+    { "name": "weight", "seconds": 214.94 },
+    { "name": "water", "seconds": 226.26 },
+    { "name": "gather", "seconds": 256.42 },
+    { "name": "lastDrop", "seconds": 263.4 },
+    { "name": "release", "seconds": 264 },
+    { "name": "flyBy", "seconds": 264.35 },
+    { "name": "bloom", "seconds": 266 },
+    { "name": "detach", "seconds": 290.36 },
+    { "name": "aerial", "seconds": 301.67 },
+    { "name": "return", "seconds": 318.23 },
+    { "name": "stop", "seconds": 337.5 },
+    { "name": "landing", "seconds": 354.47 },
+    { "name": "still", "seconds": 356.2 },
+    { "name": "end", "seconds": 361.682 }
+  ]
+}

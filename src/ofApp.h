@@ -22,6 +22,8 @@ private:
     ofMesh hudShade;
     ofJson preset;
     ExportSettings settings;
+    // Remember V separately for each scene. Fireflies draws its own dotted trails.
+    LightSettings alternateLight{0.16f, 1.0f, 1.0f, 0.0f};
     std::unique_ptr<OfflineExport> job;
     bool batch = false, paused = false, showHud = true;
     int intensitySteps = 10;

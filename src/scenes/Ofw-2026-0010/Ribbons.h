@@ -1,6 +1,6 @@
 #pragma once
 #include "ofMain.h"
-#include "IScene.h"
+#include "../IScene.h"
 #include <array>
 #include <vector>
 

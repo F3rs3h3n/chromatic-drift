@@ -12,6 +12,8 @@
 # Export artifacts
 *.partial
 *.partial.log
+exports/Ofw-2026-0007/*.png
+exports/Ofw-2026-0007/Particles/*.png
 
 # Visual Studio
 .vs/

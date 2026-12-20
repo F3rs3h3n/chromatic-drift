@@ -1,6 +1,7 @@
 #pragma once
 #include "../audio/AudioFeatures.h"
 #include "../common/SceneControls.h"
+#include <cstdint>
 #include <filesystem>
 
 // References are borrowed for one call. dt is the hop duration in update()
@@ -10,6 +11,9 @@ struct SceneStep {
     const SceneControls& controls;
     float dt, seconds, remaining;
     bool idle = false;
+    // PCM frame at the center of the analysis window, before conversion to float.
+    int64_t sample = 0;
+    int sampleRate = 0;
 };
 
 class IScene {

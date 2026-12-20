@@ -222,7 +222,12 @@
 		<ClCompile Include="src\audio\PcmPlayer.cpp" />
 		<ClCompile Include="src\audio\AudioAnalyzer.cpp" />
 		<ClCompile Include="src\rendering\SceneRenderer.cpp" />
-		<ClCompile Include="src\scenes\Ribbons.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0010\Ribbons.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Fireflies.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Choir.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Orrery.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Water.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Seeds.cpp" />
 		<ClCompile Include="src\rendering\OfflineExport.cpp" />
 		<ClCompile Include="src\rendering\LightPass.cpp" />
 	</ItemGroup>
@@ -235,13 +240,23 @@
 		<ClInclude Include="src\common\SceneControls.h" />
 		<ClInclude Include="src\scenes\IScene.h" />
 		<ClInclude Include="src\rendering\SceneRenderer.h" />
-		<ClInclude Include="src\scenes\Ribbons.h" />
+		<ClInclude Include="src\scenes\Ofw-2026-0010\Ribbons.h" />
+		<ClInclude Include="src\scenes\Ofw-2026-0007\Fireflies.h" />
+		<ClInclude Include="src\scenes\Ofw-2026-0007\Drawing.h" />
 		<ClInclude Include="src\rendering\OfflineExport.h" />
 		<ClInclude Include="src\common\Settings.h" />
 		<ClInclude Include="src\rendering\LightPass.h" />
 	</ItemGroup>
 	<ItemGroup>
 		<None Include="bin\data\ribbons.json" />
+		<None Include="snd\Ofw-2026-0007.motion.json" />
+		<None Include="bin\data\shaders\fireflies\paint.vert" />
+		<None Include="bin\data\shaders\fireflies\field.vert" />
+		<None Include="bin\data\shaders\fireflies\terrain.glsl" />
+		<None Include="bin\data\shaders\fireflies\integrate.frag" />
+		<None Include="bin\data\shaders\fireflies\swarm.vert" />
+		<None Include="bin\data\shaders\fireflies\sky.frag" />
+		<None Include="bin\data\shaders\fireflies\paint.frag" />
 		<None Include="bin\data\shaders\light\screen.vert" />
 		<None Include="bin\data\shaders\light\history.frag" />
 		<None Include="bin\data\shaders\light\blur.frag" />

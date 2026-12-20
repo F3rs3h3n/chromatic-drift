@@ -11,3 +11,7 @@ making music videos from WAV files.
 [![Ribbons](docs/images/ribbons.png)](https://www.youtube.com/watch?v=dIVlpZkNZyQ)
 
 **Ofw-2026-0010** · Ribbons · [Watch on YouTube ↗](https://www.youtube.com/watch?v=dIVlpZkNZyQ)
+
+[![Fireflies](docs/images/fireflies.png)](https://youtu.be/kFwqNJ-w0I4)
+
+**Ofw-2026-0007** · Fireflies · [Watch on YouTube ↗](https://youtu.be/kFwqNJ-w0I4)

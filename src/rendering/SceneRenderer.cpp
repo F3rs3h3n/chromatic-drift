@@ -42,7 +42,7 @@ void SceneRenderer::advance(AudioView audio, int64_t now, const SceneControls& c
         const float dt = float(hop) / audio.rate;
         analyzer.advance(audio, analysisSample, dt);
         scene->update({analyzer.features(), controls, dt, float(analysisSample) / audio.rate,
-                       float(audio.frames - analysisSample) / audio.rate});
+                       float(audio.frames - analysisSample) / audio.rate, false, analysisSample, audio.rate});
     }
     // At non-integral frame boundaries, analyze the exact frame sample on a
     // copy. This read-only measurement cannot retrigger a simulated event.
@@ -57,7 +57,7 @@ void SceneRenderer::advance(AudioView audio, int64_t now, const SceneControls& c
     look = controls.light;
     elapsedSinceDraw += elapsed;
     scene->endFrame({frameFeatures, controls, elapsed, float(now) / audio.rate,
-                     float(audio.frames - now) / audio.rate});
+                     float(audio.frames - now) / audio.rate, false, now, audio.rate});
 }
 
 void SceneRenderer::idle(float dt, const SceneControls& controls) {

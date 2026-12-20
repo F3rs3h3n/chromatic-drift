@@ -19,8 +19,23 @@
 		<ClCompile Include="src\rendering\SceneRenderer.cpp">
 			<Filter>src\rendering</Filter>
 		</ClCompile>
-		<ClCompile Include="src\scenes\Ribbons.cpp">
-			<Filter>src\scenes</Filter>
+		<ClCompile Include="src\scenes\Ofw-2026-0010\Ribbons.cpp">
+			<Filter>src\scenes\Ofw-2026-0010</Filter>
+		</ClCompile>
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Fireflies.cpp">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
+		</ClCompile>
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Choir.cpp">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
+		</ClCompile>
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Orrery.cpp">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
+		</ClCompile>
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Water.cpp">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
+		</ClCompile>
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Seeds.cpp">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
 		</ClCompile>
 		<ClCompile Include="src\rendering\OfflineExport.cpp">
 			<Filter>src\rendering</Filter>
@@ -54,8 +69,14 @@
 		<ClInclude Include="src\rendering\SceneRenderer.h">
 			<Filter>src\rendering</Filter>
 		</ClInclude>
-		<ClInclude Include="src\scenes\Ribbons.h">
-			<Filter>src\scenes</Filter>
+		<ClInclude Include="src\scenes\Ofw-2026-0010\Ribbons.h">
+			<Filter>src\scenes\Ofw-2026-0010</Filter>
+		</ClInclude>
+		<ClInclude Include="src\scenes\Ofw-2026-0007\Fireflies.h">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
+		</ClInclude>
+		<ClInclude Include="src\scenes\Ofw-2026-0007\Drawing.h">
+			<Filter>src\scenes\Ofw-2026-0007</Filter>
 		</ClInclude>
 		<ClInclude Include="src\rendering\OfflineExport.h">
 			<Filter>src\rendering</Filter>
@@ -70,6 +91,30 @@
 	<ItemGroup>
 		<None Include="bin\data\ribbons.json">
 			<Filter>data</Filter>
+		</None>
+		<None Include="snd\Ofw-2026-0007.motion.json">
+			<Filter>data</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\paint.vert">
+			<Filter>data\shaders\fireflies</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\field.vert">
+			<Filter>data\shaders\fireflies</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\terrain.glsl">
+			<Filter>data\shaders\fireflies</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\integrate.frag">
+			<Filter>data\shaders\fireflies</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\swarm.vert">
+			<Filter>data\shaders\fireflies</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\sky.frag">
+			<Filter>data\shaders\fireflies</Filter>
+		</None>
+		<None Include="bin\data\shaders\fireflies\paint.frag">
+			<Filter>data\shaders\fireflies</Filter>
 		</None>
 		<None Include="bin\data\shaders\light\screen.vert">
 			<Filter>data\shaders\light</Filter>
@@ -117,6 +162,15 @@
 		</Filter>
 		<Filter Include="src\scenes">
 			<UniqueIdentifier>{9dada303-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\scenes\Ofw-2026-0007">
+			<UniqueIdentifier>{f1657ac0-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\scenes\Ofw-2026-0010">
+			<UniqueIdentifier>{f1657ac1-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="data\shaders\fireflies">
+			<UniqueIdentifier>{f1657ac2-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
 		</Filter>
 		<Filter Include="src\rendering">
 			<UniqueIdentifier>{9dada304-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
