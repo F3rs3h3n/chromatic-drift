@@ -24,6 +24,7 @@ private:
     ExportSettings settings;
     // Remember V separately for each scene. Fireflies draws its own dotted trails.
     LightSettings alternateLight{0.16f, 1.0f, 1.0f, 0.0f};
+    LightSettings marblingLight{0.0f, 1.0f, 1.0f, 0.0f};
     std::unique_ptr<OfflineExport> job;
     bool batch = false, paused = false, showHud = true;
     int intensitySteps = 10;
@@ -31,6 +32,7 @@ private:
     std::string fileName;
 
     std::unique_ptr<IScene> createScene(const std::filesystem::path& track) const;
+    void swapLighting(const std::filesystem::path& track);
     void loadAudio(const std::filesystem::path& path);
     void beginExport();
     void endExport(const std::string& message, int result);

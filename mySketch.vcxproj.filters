@@ -22,6 +22,9 @@
 		<ClCompile Include="src\scenes\Ofw-2026-0010\Ribbons.cpp">
 			<Filter>src\scenes\Ofw-2026-0010</Filter>
 		</ClCompile>
+		<ClCompile Include="src\scenes\Ofw-2026-0004\Marbling.cpp">
+			<Filter>src\scenes\Ofw-2026-0004</Filter>
+		</ClCompile>
 		<ClCompile Include="src\scenes\Ofw-2026-0007\Fireflies.cpp">
 			<Filter>src\scenes\Ofw-2026-0007</Filter>
 		</ClCompile>
@@ -78,6 +81,9 @@
 		<ClInclude Include="src\scenes\Ofw-2026-0010\Ribbons.h">
 			<Filter>src\scenes\Ofw-2026-0010</Filter>
 		</ClInclude>
+		<ClInclude Include="src\scenes\Ofw-2026-0004\Marbling.h">
+			<Filter>src\scenes\Ofw-2026-0004</Filter>
+		</ClInclude>
 		<ClInclude Include="src\scenes\Ofw-2026-0007\Fireflies.h">
 			<Filter>src\scenes\Ofw-2026-0007</Filter>
 		</ClInclude>
@@ -100,6 +106,18 @@
 	<ItemGroup>
 		<None Include="bin\data\ribbons.json">
 			<Filter>data</Filter>
+		</None>
+		<None Include="snd\Ofw-2026-0004.motion.json">
+			<Filter>data</Filter>
+		</None>
+		<None Include="bin\data\shaders\marbling\surface.frag">
+			<Filter>data\shaders\marbling</Filter>
+		</None>
+		<None Include="bin\data\shaders\marbling\dye.glsl">
+			<Filter>data\shaders\marbling</Filter>
+		</None>
+		<None Include="bin\data\shaders\marbling\film.glsl">
+			<Filter>data\shaders\marbling</Filter>
 		</None>
 		<None Include="snd\Ofw-2026-0007.motion.json">
 			<Filter>data</Filter>
@@ -183,6 +201,12 @@
 		</Filter>
 		<Filter Include="src\scenes">
 			<UniqueIdentifier>{9dada303-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\scenes\Ofw-2026-0004">
+			<UniqueIdentifier>{f1657ac3-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="data\shaders\marbling">
+			<UniqueIdentifier>{f1657ac4-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
 		</Filter>
 		<Filter Include="src\scenes\Ofw-2026-0007">
 			<UniqueIdentifier>{f1657ac0-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>

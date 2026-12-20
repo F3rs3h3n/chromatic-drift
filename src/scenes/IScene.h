@@ -21,6 +21,8 @@ public:
     virtual ~IScene() = default;
     virtual void loadTrack(const std::filesystem::path&) {}
     virtual void reset(const SceneControls& controls) = 0;
+    // Stateful onset sequences can opt out of the preview catch-up shortcut.
+    virtual bool needsEveryHop() const { return false; }
     virtual void update(const SceneStep& step) = 0;
     // Once per frame, including sample zero and frames with no new audio.
     virtual void endFrame(const SceneStep&) {}

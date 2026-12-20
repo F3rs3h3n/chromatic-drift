@@ -1,6 +1,7 @@
 #include "ofApp.h"
 #include "audio/PcmPlayer.h"
 #include "common/Settings.h"
+#include "scenes/Ofw-2026-0004/Marbling.h"
 #include "scenes/Ofw-2026-0007/Fireflies.h"
 #include "scenes/Ofw-2026-0010/Ribbons.h"
 #include <algorithm>
@@ -12,6 +13,10 @@ namespace fs = std::filesystem;
 std::atomic_bool ofApp::cancelRequested{false};
 
 namespace {
+bool isMarbling(const fs::path& track) {
+    return _wcsicmp(track.stem().c_str(), L"Ofw-2026-0004") == 0;
+}
+
 bool isFireflies(const fs::path& track) {
     return track.stem() == L"Ofw-2026-0007";
 }
@@ -44,8 +49,16 @@ ofApp::ofApp(ExportSettings options) : settings(std::move(options)), batch(!sett
 // Both entry points select a fresh instance here. Track-specific choices
 // and scene constructor parameters belong in this function.
 std::unique_ptr<IScene> ofApp::createScene(const fs::path& track) const {
+    if (isMarbling(track)) return std::make_unique<Marbling>();
     if (isFireflies(track)) return std::make_unique<Fireflies>();
     return std::make_unique<Ribbons>(preset);
+}
+
+void ofApp::swapLighting(const fs::path& track) {
+    // Stow or restore a scene's V setting, keeping Ribbons as the default.
+    auto& light = settings.controls.light;
+    if (isFireflies(track)) std::swap(light, alternateLight);
+    if (isMarbling(track)) std::swap(light, marblingLight);
 }
 
 void ofApp::setup() {
@@ -68,7 +81,7 @@ void ofApp::setup() {
     c.light.bloomRadius = readSetting(preset, "bloomRadius", c.light.bloomRadius, 0.25f, 3);
     c.light.exposure = readSetting(preset, "exposure", c.light.exposure, 0.1f, 4);
     c.light.trailSeconds = readSetting(preset, "trailDuration", c.light.trailSeconds, 0, 3);
-    if (isFireflies(settings.input)) std::swap(c.light, alternateLight);
+    swapLighting(settings.input);
     if (batch) {
         beginExport();
         return;
@@ -95,16 +108,15 @@ void ofApp::loadAudio(const fs::path& path) {
     player->unload();
     paused = false;
     const auto track = fs::absolute(path);
+    swapLighting(settings.input);
     if (!player->load(path)) {
-        if (isFireflies(settings.input)) std::swap(settings.controls.light, alternateLight);
         preview = std::make_unique<SceneRenderer>(createScene({}), fs::path{}, settings.controls);
         fileName.clear();
         settings.input.clear();
         status = "Could not load WAV. Check the format and path.";
         return;
     }
-    if (isFireflies(settings.input) != isFireflies(track))
-        std::swap(settings.controls.light, alternateLight);
+    swapLighting(track);
     settings.input = track;
     preview = std::make_unique<SceneRenderer>(createScene(track), track, settings.controls);
     fileName = ofPathToString(path.filename());
@@ -164,7 +176,7 @@ void ofApp::update() {
     if (player->isLoaded() && !paused && player->isPlaying()) {
         preview->advance(player->audio(), player->position(), settings.controls,
                          SceneRenderer::Mode::Preview);
-    } else if (!paused || !isFireflies(settings.input)) {
+    } else if (!paused || (!isFireflies(settings.input) && !isMarbling(settings.input))) {
         preview->idle(ofClamp(ofGetLastFrameTime(), 0.0f, 0.05f), settings.controls);
     }
 }

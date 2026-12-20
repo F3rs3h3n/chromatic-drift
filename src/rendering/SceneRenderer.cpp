@@ -35,7 +35,7 @@ void SceneRenderer::advance(AudioView audio, int64_t now, const SceneControls& c
     // Anchor analysis to the PCM timeline. A change of FPS must not move the
     // onset detector's windows, or it can change every subsequent impulse.
     const int64_t hop = std::clamp(audio.rate / 240, 1, AudioAnalyzer::Hop);
-    if (mode == Mode::Preview && now - analysisSample > 12 * AudioAnalyzer::Hop)
+    if (mode == Mode::Preview && now - analysisSample > 12 * AudioAnalyzer::Hop && !scene->needsEveryHop())
         analysisSample = (now / hop - 12) * hop;
     while (analysisSample + hop <= now) {
         analysisSample += hop;

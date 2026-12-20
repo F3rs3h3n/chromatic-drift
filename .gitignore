@@ -12,6 +12,7 @@
 # Export artifacts
 *.partial
 *.partial.log
+exports/Ofw-2026-0004/*.png
 exports/Ofw-2026-0007/*.png
 exports/Ofw-2026-0007/Particles/*.png
 exports/Ofw-2026-0007/v4/*.png

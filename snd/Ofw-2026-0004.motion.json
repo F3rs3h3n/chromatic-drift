@@ -1,0 +1,10 @@
+{
+    "refraction": 1.0,
+    "inkDensity": 1.0,
+    "reflection": 1.0,
+    "pulseStrength": 1.0,
+    "splitResponse": true,
+    "look": "auto",
+    "layers": "both",
+    "freezeAt": 0.0
+}
