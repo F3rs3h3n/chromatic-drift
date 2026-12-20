@@ -35,3 +35,6 @@ ffprobe.exe
 # OS files
 .DS_Store
 Thumbs.db
+
+# references
+src/references/

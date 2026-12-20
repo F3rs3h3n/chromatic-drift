@@ -1,7 +1,9 @@
 #pragma once
 #include "ofMain.h"
-#include "OfflineExport.h"
+#include "rendering/OfflineExport.h"
 #include <atomic>
+
+class PcmPlayer;
 
 class ofApp : public ofBaseApp {
 public:
@@ -15,9 +17,8 @@ public:
     static std::atomic_bool cancelRequested;
 
 private:
-    class PcmPlayer;
     std::shared_ptr<PcmPlayer> player;
-    Ribbons preview;
+    std::unique_ptr<SceneRenderer> preview;
     ofMesh hudShade;
     ExportSettings settings;
     std::unique_ptr<OfflineExport> job;
@@ -26,6 +27,7 @@ private:
     std::string status = "Drop a WAV file or press O to open.";
     std::string fileName;
 
+    std::unique_ptr<IScene> createScene(const std::filesystem::path& track) const;
     void loadAudio(const std::filesystem::path& path);
     void beginExport();
     void endExport(const std::string& message, int result);

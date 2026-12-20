@@ -1,34 +1,79 @@
 <?xml version="1.0"?>
 <Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 	<ItemGroup>
-		<ClCompile Include="src\ofApp.cpp">
-			<Filter>src</Filter>
-		</ClCompile>
 		<ClCompile Include="src\main.cpp">
 			<Filter>src</Filter>
 		</ClCompile>
-		<ClCompile Include="src\Ribbons.cpp">
+		<ClCompile Include="src\ofApp.cpp">
 			<Filter>src</Filter>
 		</ClCompile>
-		<ClCompile Include="src\OfflineExport.cpp">
-			<Filter>src</Filter>
+		<ClCompile Include="src\audio\PcmWave.cpp">
+			<Filter>src\audio</Filter>
 		</ClCompile>
-	</ItemGroup>
-	<ItemGroup>
-		<Filter Include="src">
-			<UniqueIdentifier>{d8376475-7454-4a24-b08a-aac121d3ad6f}</UniqueIdentifier>
-		</Filter>
+		<ClCompile Include="src\audio\PcmPlayer.cpp">
+			<Filter>src\audio</Filter>
+		</ClCompile>
+		<ClCompile Include="src\audio\AudioAnalyzer.cpp">
+			<Filter>src\audio</Filter>
+		</ClCompile>
+		<ClCompile Include="src\rendering\SceneRenderer.cpp">
+			<Filter>src\rendering</Filter>
+		</ClCompile>
+		<ClCompile Include="src\scenes\Ribbons.cpp">
+			<Filter>src\scenes</Filter>
+		</ClCompile>
+		<ClCompile Include="src\rendering\OfflineExport.cpp">
+			<Filter>src\rendering</Filter>
+		</ClCompile>
 	</ItemGroup>
 	<ItemGroup>
 		<ClInclude Include="src\ofApp.h">
 			<Filter>src</Filter>
 		</ClInclude>
-		<ClInclude Include="src\Ribbons.h">
-			<Filter>src</Filter>
+		<ClInclude Include="src\audio\PcmWave.h">
+			<Filter>src\audio</Filter>
 		</ClInclude>
-		<ClInclude Include="src\OfflineExport.h">
-			<Filter>src</Filter>
+		<ClInclude Include="src\audio\PcmPlayer.h">
+			<Filter>src\audio</Filter>
 		</ClInclude>
+		<ClInclude Include="src\audio\AudioAnalyzer.h">
+			<Filter>src\audio</Filter>
+		</ClInclude>
+		<ClInclude Include="src\audio\AudioFeatures.h">
+			<Filter>src\audio</Filter>
+		</ClInclude>
+		<ClInclude Include="src\common\SceneControls.h">
+			<Filter>src\common</Filter>
+		</ClInclude>
+		<ClInclude Include="src\scenes\IScene.h">
+			<Filter>src\scenes</Filter>
+		</ClInclude>
+		<ClInclude Include="src\rendering\SceneRenderer.h">
+			<Filter>src\rendering</Filter>
+		</ClInclude>
+		<ClInclude Include="src\scenes\Ribbons.h">
+			<Filter>src\scenes</Filter>
+		</ClInclude>
+		<ClInclude Include="src\rendering\OfflineExport.h">
+			<Filter>src\rendering</Filter>
+		</ClInclude>
+	</ItemGroup>
+	<ItemGroup>
+		<Filter Include="src">
+			<UniqueIdentifier>{d8376475-7454-4a24-b08a-aac121d3ad6f}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\audio">
+			<UniqueIdentifier>{9dada301-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\common">
+			<UniqueIdentifier>{9dada302-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\scenes">
+			<UniqueIdentifier>{9dada303-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\rendering">
+			<UniqueIdentifier>{9dada304-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
 	</ItemGroup>
 	<ItemGroup>
 		<ResourceCompile Include="icon.rc" />

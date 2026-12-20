@@ -7,10 +7,6 @@
 namespace {
 constexpr float Tau = 6.28318530718f;
 
-float envelope(float current, float target, float attack, float release) {
-    return current + (target - current) * (target > current ? attack : release);
-}
-
 void segment(ofMesh& mesh, const glm::vec2& a, const glm::vec2& b, ofFloatColor color) {
     mesh.addVertex({a.x, a.y, 0});
     mesh.addColor(color);
@@ -34,48 +30,13 @@ float ease(float x) {
 }
 }
 
-bool AudioView::valid() const {
-    return data && frames > 0 && rate > 0 && channels > 0 &&
-        bytes >= 1 && bytes <= 4 && stride >= channels * bytes;
-}
-
-// Media Foundation negotiates integer PCM. Left-align each little-endian
-// sample to handle 16, 24 and 32 bits without unaligned reads.
-float Ribbons::sample(const uint8_t* p, int bytes) {
-    if (bytes == 1) return (p[0] - 128) / 128.0f;
-    uint32_t value = 0;
-    for (int i = 0; i < bytes; ++i) {
-        value = (value >> 8) | (uint32_t(p[i]) << 24);
-    }
-    return static_cast<int32_t>(value) / 2147483648.0f;
-}
-
-void Ribbons::transform() {
-    for (int half = 1; half < Size; half *= 2) {
-        for (int i = 0; i < Size; i += 2 * half) {
-            for (int j = 0; j < half; ++j) {
-                const Complex odd = roots[j * NumBands / half] * work[i + j + half];
-                work[i + j + half] = work[i + j] - odd;
-                work[i + j] += odd;
-            }
-        }
-    }
-}
-
 Ribbons::Ribbons() {
     lines.setMode(OF_PRIMITIVE_LINES);
     veil.setMode(OF_PRIMITIVE_TRIANGLES);
     streaks.setMode(OF_PRIMITIVE_LINES);
-    for (int i = 0; i < Size; ++i) {
-        window[i] = 0.5f - 0.5f * std::cos(Tau * i / Size);
-        reversed[i] = (reversed[i / 2] >> 1) | ((i & 1) * NumBands);
-    }
-    for (int i = 0; i < NumBands; ++i) {
-        roots[i] = std::polar(1.0f, -Tau * i / Size);
-    }
 }
 
-void Ribbons::loadTimeline(const std::filesystem::path& wav) {
+void Ribbons::loadTrack(const std::filesystem::path& wav) {
     cues.clear();
     auto path = wav;
     path.replace_extension(".motion.json");
@@ -114,148 +75,36 @@ Ribbons::Cue Ribbons::cueAt(float time, float remaining) const {
     return cues.back();
 }
 
-void Ribbons::reset(float target, float seed) {
-    lastSample = -1;
-    spectrum.fill(0);
-    previousLog.fill(0);
-    energy.fill(0);
+void Ribbons::reset(const SceneControls& controls) {
+    setTrailDuration(controls.trailSeconds);
     motion.fill(0);
-    peaks = {0.15f, 0.08f, 0.045f, 0.025f};
-    fluxMean = fluxDeviation = cooldown = hitStrength = pulse = 0;
-    bassFloor = kickCooldown = kick = build = accent = colorLift = 0;
-    intensity = target * cueAt(0, 0).base;
+    pulse = accent = colorLift = 0;
+    intensity = controls.intensity * cueAt(0, 0).base;
     phase = 0;
-    sceneSeed = seed;
+    sceneSeed = controls.seed;
     history.clear();
     flowRemainder = 0;
     for (int f = 0; f < Families; ++f) {
-        const float a = seed + 2.4f * f;
+        const float a = sceneSeed + 2.4f * f;
         flow[f] = {9.0f * std::cos(a), 11.0f * std::sin(a), 19.0f + 2.4f * f};
     }
-    updateContours(0);
+    updateContours(0, {});
 }
 
-void Ribbons::analyzeAt(AudioView audio, int64_t center, float dt) {
-    Spectrum bins{};
-    for (int ch = 0; ch < audio.channels; ++ch) {
-        for (int i = 0; i < Size; ++i) {
-            const int64_t frame = center + i - Size / 2;
-            const float x = frame >= 0 && frame < audio.frames
-                ? sample(audio.data + frame * audio.stride + ch * audio.bytes, audio.bytes) : 0.0f;
-            work[reversed[i]] = window[i] * x;
-        }
-        transform();
-        for (int i = 1; i < NumBands; ++i) bins[i] += std::norm(work[i]);
-    }
-    for (float& x : bins) x = std::sqrt(x / audio.channels) * (4.0f / Size);
-    analyze(bins.data(), float(audio.rate) / Size, dt);
-}
-
-void Ribbons::analyze(const float* fft, float hzPerBin, float dt) {
-    // Bass, low mids, presence and treble. Ignore DC and inaudible top bins.
-    constexpr float limits[] = {180.0f, 850.0f, 4200.0f, 20000.0f};
-    constexpr float floors[] = {0.028f, 0.018f, 0.011f, 0.008f};
-    const float attack = 1.0f - std::exp(-dt / 0.006f);
-    const float release = 1.0f - std::exp(-dt / 0.070f);
-    const float decay = std::exp(-dt / 2.0f);
-    float fluxSquared = 0.0f;
-    int first = 1;
-    for (int g = 0; g < 4; ++g) {
-        const int end = std::min(NumBands, int(std::ceil(limits[g] / hzPerBin)));
-        float power = 0.0f;
-        for (int i = first; i < end; ++i) {
-            const float x = std::isfinite(fft[i]) ? std::max(0.0f, fft[i]) : 0.0f;
-            power += x * x;
-            // Positive spectral flux before envelope smoothing. Log compression
-            // keeps a loud kick from masking a quieter, sharp high-frequency tick.
-            const float compressed = std::log1p(60.0f * x);
-            const float rise = std::max(0.0f, compressed - previousLog[i]);
-            fluxSquared += rise * rise;
-            previousLog[i] = compressed;
-            spectrum[i] = envelope(spectrum[i], x, attack, release);
-        }
-        const float level = std::sqrt(power);
-        peaks[g] = std::max({floors[g], level, peaks[g] * decay});
-        const float target = std::max(0.0f, (level - 0.0005f) / peaks[g]);
-        energy[g] = envelope(energy[g], target, attack, release);
-        first = end;
-    }
-
-    // Sustained drones have considerable bass too. Require a fresh rise
-    // around the fundamental, and let closely spaced kicks build up over bars.
-    const float sub = std::hypot(fft[1], fft[2]);
-    bassFloor += (sub - bassFloor) * (1.0f - std::exp(-dt / 0.145f));
-    kickCooldown -= dt;
-    const float punch = ease((sub - 1.42f * bassFloor - 0.075f) / 0.30f)
-        * ease((sub - 0.33f) / 0.30f);
-    if (kickCooldown <= 0 && punch > 0.16f) {
-        kick = std::max(kick, 0.42f + 0.58f * punch);
-        build += (1.0f - build) * (0.18f + 0.22f * punch);
-        kickCooldown = 0.16f;
-    } else if (kickCooldown > 0.10f) {
-        kick = std::max(kick, punch);
-    }
-
-    const float flux = std::sqrt(fluxSquared);
-    const float threshold = 0.16f + 1.2f * fluxMean + 2.1f * fluxDeviation;
-    const float adapt = 1.0f - std::exp(-dt / 0.38f);
-    fluxDeviation += adapt * (std::abs(flux - fluxMean) - fluxDeviation);
-    fluxMean += adapt * (flux - fluxMean);
-    cooldown -= dt;
-    if (cooldown <= 0.0f && flux > threshold) {
-        cooldown = 0.065f;
-        hitStrength = ofClamp(0.45f + 0.32f * (flux / threshold - 1.0f), 0.45f, 1.0f);
-    }
-}
-
-void Ribbons::advance(AudioView audio, int64_t now, float target, bool live) {
-    if (!audio.valid()) return;
-    now = std::clamp<int64_t>(now, 0, audio.frames - 1);
-    if (now < lastSample) reset(target, sceneSeed);
-    if (lastSample < 0) {
-        lastSample = 0;
-        analyzeAt(audio, 0, 1.0f / audio.rate);
-    }
-    const float elapsed = float(now - lastSample) / audio.rate;
-    // Only live playback may skip a backlog (e.g. after a file picker).
-    // Every output frame ends with an FFT window centered on its exact sample.
-    if (live) lastSample = std::max(lastSample, now - 12 * Hop);
-    const int64_t start = lastSample;
-    const int64_t span = now - start;
-    const int64_t steps = (span + Hop - 1) / Hop;
-    for (int64_t i = 1; i <= steps; ++i) {
-        const int64_t center = start + span * i / steps;
-        const float dt = float(center - lastSample) / audio.rate;
-        analyzeAt(audio, center, dt);
-        step(dt, target, float(center) / audio.rate, float(audio.frames - center) / audio.rate);
-        lastSample = center;
-    }
-    updateContours(elapsed);
-}
-
-void Ribbons::idle(float dt, float target) {
-    const float decay = std::exp(-15.0f * dt);
-    for (float& x : spectrum) x *= decay;
-    for (float& x : energy) x *= decay;
-    step(dt, target, 10, 10);
-    updateContours(dt);
-}
-
-void Ribbons::step(float dt, float target, float time, float remaining) {
-    hitStrength *= std::exp(-dt / 0.20f);
-    kick *= std::exp(-dt / 0.22f);
-    build *= std::exp(-dt / 4.8f);
-    accent += (kick - accent) * (1.0f - std::exp(-dt / 0.046f));
+void Ribbons::update(const SceneStep& step) {
+    const auto& audio = step.audio;
+    const float dt = step.dt;
+    accent += (audio.kick - accent) * (1.0f - std::exp(-dt / 0.046f));
     // A slow opening, a kick-driven middle, then room for the tail of the track.
-    const auto cue = cueAt(time, remaining);
-    colorLift = std::min(1.0f, cue.kickMix * (build + 0.22f * accent));
-    const float lift = cue.base + cue.kickMix * (0.63f * build + 0.50f * accent);
-    intensity += (std::min(2.45f, target * lift) - intensity) * (1.0f - std::exp(-dt / 0.08f));
+    const auto cue = step.idle ? cueAt(10, 10) : cueAt(step.seconds, step.remaining);
+    colorLift = std::min(1.0f, cue.kickMix * (audio.kickActivity + 0.22f * accent));
+    const float lift = cue.base + cue.kickMix * (0.63f * audio.kickActivity + 0.50f * accent);
+    intensity += (std::min(2.45f, step.controls.intensity * lift) - intensity) * (1.0f - std::exp(-dt / 0.08f));
     const float follow = 1.0f - std::exp(-dt / 0.16f);
     for (size_t i = 0; i < motion.size(); ++i) {
-        motion[i] += (energy[i] - motion[i]) * follow;
+        motion[i] += (audio.energy[i] - motion[i]) * follow;
     }
-    pulse += (hitStrength - pulse) * (1.0f - std::exp(-dt / 0.09f));
+    pulse += (audio.hitStrength - pulse) * (1.0f - std::exp(-dt / 0.09f));
     // Change the speed along a continuous trajectory. Fixed-size midpoint
     // steps keep the chaotic integrator independent of the display frame rate.
     phase += dt * intensity * (0.30f + 0.65f * motion[1] + 0.74f * motion[2]);
@@ -275,7 +124,12 @@ void Ribbons::setTrailDuration(float seconds) {
     if (trailDuration == 0.0f) history.clear();
 }
 
-void Ribbons::updateContours(float dt) {
+void Ribbons::endFrame(const SceneStep& frame) {
+    setTrailDuration(frame.controls.trailSeconds);
+    updateContours(frame.dt, frame.audio);
+}
+
+void Ribbons::updateContours(float dt, const AudioFeatures& audio) {
     lines.clear();
     const float bass = motion[0], body = motion[1], edge = motion[2], air = motion[3];
     const float drive = std::sqrt(intensity);
@@ -332,7 +186,7 @@ void Ribbons::updateContours(float dt) {
             const glm::vec2 across = width * glm::vec2(std::cos(twist), std::sin(twist + bend));
             const float projection = spread / (1.0f - 0.18f * depth);
             const int bin = 1 + (i * (1 << f)) % (NumBands - 1);
-            const float detail = std::min(1.0f, 22.0f * spectrum[bin]);
+            const float detail = std::min(1.0f, 22.0f * audio.spectrum[bin]);
             const float light = tip * opacity * ofClamp(0.86f + 0.40f * depth + 0.3f * detail, 0.24f, 1.2f);
             const auto ink = palette[f].getLerped(ofFloatColor::white,
                 ofClamp(0.19f + 0.24f * depth + 0.14f * detail, 0.0f, 0.55f));

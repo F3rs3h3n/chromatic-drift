@@ -218,13 +218,24 @@
 	<ItemGroup>
 		<ClCompile Include="src\main.cpp" />
 		<ClCompile Include="src\ofApp.cpp" />
-		<ClCompile Include="src\Ribbons.cpp" />
-		<ClCompile Include="src\OfflineExport.cpp" />
+		<ClCompile Include="src\audio\PcmWave.cpp" />
+		<ClCompile Include="src\audio\PcmPlayer.cpp" />
+		<ClCompile Include="src\audio\AudioAnalyzer.cpp" />
+		<ClCompile Include="src\rendering\SceneRenderer.cpp" />
+		<ClCompile Include="src\scenes\Ribbons.cpp" />
+		<ClCompile Include="src\rendering\OfflineExport.cpp" />
 	</ItemGroup>
 	<ItemGroup>
 		<ClInclude Include="src\ofApp.h" />
-		<ClInclude Include="src\Ribbons.h" />
-		<ClInclude Include="src\OfflineExport.h" />
+		<ClInclude Include="src\audio\PcmWave.h" />
+		<ClInclude Include="src\audio\PcmPlayer.h" />
+		<ClInclude Include="src\audio\AudioAnalyzer.h" />
+		<ClInclude Include="src\audio\AudioFeatures.h" />
+		<ClInclude Include="src\common\SceneControls.h" />
+		<ClInclude Include="src\scenes\IScene.h" />
+		<ClInclude Include="src\rendering\SceneRenderer.h" />
+		<ClInclude Include="src\scenes\Ribbons.h" />
+		<ClInclude Include="src\rendering\OfflineExport.h" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="$(OF_ROOT)\libs\openFrameworksCompiled\project\vs2026\openframeworksLib.vcxproj">

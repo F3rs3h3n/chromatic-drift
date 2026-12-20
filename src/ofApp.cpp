@@ -1,5 +1,6 @@
 #include "ofApp.h"
-#include "ofMediaFoundationSoundPlayer.h"
+#include "audio/PcmPlayer.h"
+#include "scenes/Ribbons.h"
 #include <algorithm>
 #include <iostream>
 #include <commdlg.h>
@@ -31,68 +32,13 @@ fs::path chooseFile(const fs::path& source = {}) {
 }
 }
 
-// Keep OF's playback controls and XAudio2 clock. Supply PCM directly because
-// OF's fixed-size WAVEFORMATEX cannot hold a WAVE_FORMAT_EXTENSIBLE header.
-class ofApp::PcmPlayer final : public ofMediaFoundationSoundPlayer {
-    uint64_t origin = 0;
-public:
-    bool load(const fs::path& path, bool stream = false) override {
-        if (stream) return ofMediaFoundationSoundPlayer::load(path, true);
-        unload();
-        AudioView pcm;
-        try {
-            pcm = readPcmWave(path, mBuffer);
-        } catch (const std::runtime_error&) {
-            // Retain the platform decoder for other supported WAV codecs.
-            return ofMediaFoundationSoundPlayer::load(path);
-        }
-        mWaveFormatEx = {WAVE_FORMAT_PCM, WORD(pcm.channels), DWORD(pcm.rate),
-            DWORD(pcm.rate * pcm.stride), WORD(pcm.stride), WORD(8 * pcm.bytes), 0};
-        IXAudio2SourceVoice* voice = nullptr;
-        if (!sXAudio2 || mBuffer.size() > XAUDIO2_MAX_BUFFER_BYTES ||
-            FAILED(sXAudio2->CreateSourceVoice(&voice, &mWaveFormatEx))) {
-            unload();
-            return false;
-        }
-        mVoice.reset(voice);
-        mNumChannels = mWaveFormatEx.nChannels;
-        mSampleRate = mWaveFormatEx.nSamplesPerSec;
-        mBytesPerSample = static_cast<unsigned char>(pcm.bytes);
-        mTotalNumFrames = pcm.frames;
-        mDurationSeconds = double(pcm.frames) / pcm.rate;
-        mDurationMS = static_cast<unsigned int>(mDurationSeconds * 1000.0);
-        mNumSamplesStored = 0;
-        mBCanSeek = mBLoaded = true;
-        return true;
-    }
-
-    int64_t position() const {
-        XAUDIO2_VOICE_STATE state{};
-        if (mVoice) mVoice->GetState(&state);
-        return state.SamplesPlayed >= origin ? state.SamplesPlayed - origin : 0;
-    }
-
-    void play() override {
-        XAUDIO2_VOICE_STATE state{};
-        if (mVoice) mVoice->GetState(&state);
-        origin = state.SamplesPlayed;
-        ofMediaFoundationSoundPlayer::play();
-    }
-
-    AudioView audio() const {
-        const int stride = mWaveFormatEx.nBlockAlign;
-        if (!stride) return {};
-        return {mBuffer.data(), int64_t(mBuffer.size() / stride), int(mWaveFormatEx.nSamplesPerSec),
-            mWaveFormatEx.nChannels, stride, mWaveFormatEx.wBitsPerSample / 8};
-    }
-
-    float getPosition() const override {
-        const auto frames = audio().frames;
-        return frames ? static_cast<float>(position()) / frames : 0.0f;
-    }
-};
-
 ofApp::ofApp(ExportSettings options) : settings(std::move(options)), batch(!settings.input.empty()) {}
+
+// Both entry points select a fresh instance here. Track-specific choices
+// and scene constructor parameters belong in this function.
+std::unique_ptr<IScene> ofApp::createScene(const fs::path& /*track*/) const {
+    return std::make_unique<Ribbons>();
+}
 
 void ofApp::setup() {
     ofSetWindowTitle("Chromatic Drift");
@@ -104,7 +50,9 @@ void ofApp::setup() {
     ofSetFrameRate(60);
     ofSetVerticalSync(true);
     player = std::make_shared<PcmPlayer>();
-    preview.reset(1.0f, ofRandom(100.0f));
+    auto idle = settings.controls;
+    idle.seed = ofRandom(100.0f);
+    preview = std::make_unique<SceneRenderer>(createScene({}), fs::path{}, idle);
     hudShade.setMode(OF_PRIMITIVE_TRIANGLE_STRIP);
     for (float y : {0.0f, 46.0f, 104.0f}) {
         for (float x : {0.0f, 1.0f}) {
@@ -122,15 +70,15 @@ void ofApp::loadAudio(const fs::path& path) {
     player->stop();
     player->unload();
     paused = false;
-    preview.loadTimeline(path);
-    preview.reset(intensitySteps * 0.1f, settings.seed);
+    const auto track = fs::absolute(path);
+    preview = std::make_unique<SceneRenderer>(createScene(track), track, settings.controls);
     if (!player->load(path)) {
         fileName.clear();
         settings.input.clear();
         status = "Could not load WAV. Check the format and path.";
         return;
     }
-    settings.input = fs::absolute(path);
+    settings.input = track;
     fileName = ofPathToString(path.filename());
     player->setVolume(0.7f);
     player->setLoop(true);
@@ -146,11 +94,10 @@ void ofApp::beginExport() {
         }
         settings.output = chooseFile(settings.input);
         if (settings.output.empty()) return;
-        settings.intensity = intensitySteps * 0.1f;
         if (!paused) player->setPaused(true);
     }
     try {
-        job = std::make_unique<OfflineExport>(settings);
+        job = std::make_unique<OfflineExport>(settings, createScene(settings.input));
         job->start();
         ofSetVerticalSync(false);
         ofSetFrameRate(0);
@@ -186,11 +133,11 @@ void ofApp::update() {
     }
     if (batch) return;
     ofSoundUpdate();
-    const float target = intensitySteps * 0.1f;
     if (player->isLoaded() && !paused && player->isPlaying()) {
-        preview.advance(player->audio(), player->position(), target, true);
+        preview->advance(player->audio(), player->position(), settings.controls,
+                         SceneRenderer::Mode::Preview);
     } else {
-        preview.idle(ofClamp(ofGetLastFrameTime(), 0.0f, 0.05f), target);
+        preview->idle(ofClamp(ofGetLastFrameTime(), 0.0f, 0.05f), settings.controls);
     }
 }
 
@@ -200,7 +147,7 @@ void ofApp::draw() {
         job->drawProgress(ofGetWidth(), ofGetHeight());
         return;
     }
-    preview.draw(ofGetWidth(), ofGetHeight());
+    preview->draw(ofGetWidth(), ofGetHeight());
     if (showHud) drawHud();
 }
 
@@ -209,7 +156,7 @@ void ofApp::exit() {
 }
 
 void ofApp::drawHud() {
-    const auto& energy = preview.bands();
+    const auto& energy = preview->features().energy;
     ofEnableAlphaBlending();
     ofPushMatrix();
     ofScale(static_cast<float>(ofGetWidth()), 1.0f);
@@ -227,7 +174,7 @@ void ofApp::drawHud() {
                        22, ofGetHeight() - 24);
 
     ofSetColor(192, 211, 230);
-    ofDrawBitmapString("INTENSITY " + ofToString(intensitySteps * 0.1f, 1) + "x",
+    ofDrawBitmapString("INTENSITY " + ofToString(settings.controls.intensity, 1) + "x",
                        ofGetWidth() - 140, 28);
     for (int i = 0; i < 4; ++i) {
         const float x = ofGetWidth() - 140.0f + i * 31.0f;
@@ -237,7 +184,8 @@ void ofApp::drawHud() {
         ofDrawRectangle(x, 43, 25 * energy[i], 3);
     }
 
-    const auto trails = settings.trailSeconds > 0 ? ofToString(settings.trailSeconds, 2) + "s" : "off";
+    const auto duration = settings.controls.trailSeconds;
+    const auto trails = duration > 0 ? ofToString(duration, 2) + "s" : "off";
     ofDrawBitmapString("E: Export MP4   S: Size   T: FPS     " + settings.format()
         + "     V: Trails " + trails, 22, 68);
     if (player->isLoaded()) {
@@ -267,11 +215,11 @@ void ofApp::keyPressed(int key) {
         case 'e': case 'E':
             beginExport();
             break;
-        case 'v': case 'V':
-            settings.trailSeconds = settings.trailSeconds == 0 ? 0.30f :
-                settings.trailSeconds < 0.5f ? 0.65f : settings.trailSeconds < 1.0f ? 1.0f : 0.0f;
-            preview.setTrailDuration(settings.trailSeconds);
+        case 'v': case 'V': {
+            auto& duration = settings.controls.trailSeconds;
+            duration = duration == 0 ? 0.30f : duration < 0.5f ? 0.65f : duration < 1.0f ? 1.0f : 0.0f;
             break;
+        }
         case 's': case 'S':
             settings.width = settings.width == 3840 ? 1280 : settings.width == 1280 ? 1920 :
                 settings.width == 1920 ? 2560 : 3840;
@@ -302,7 +250,7 @@ void ofApp::keyPressed(int key) {
         case 'r': case 'R':
             if (player->isLoaded()) {
                 player->stop();
-                preview.reset(intensitySteps * 0.1f, settings.seed);
+                preview->reset(settings.controls);
                 player->play();
                 paused = false;
                 status = "Playing";
@@ -310,9 +258,11 @@ void ofApp::keyPressed(int key) {
             break;
         case '+': case '=':
             intensitySteps = std::min(20, intensitySteps + 1);
+            settings.controls.intensity = intensitySteps * 0.1f;
             break;
         case '-': case '_':
             intensitySteps = std::max(2, intensitySteps - 1);
+            settings.controls.intensity = intensitySteps * 0.1f;
             break;
         case 'f': case 'F':
             ofToggleFullscreen();
