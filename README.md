@@ -12,6 +12,6 @@ making music videos from WAV files.
 
 **Ofw-2026-0010** · Ribbons · [Watch on YouTube ↗](https://www.youtube.com/watch?v=dIVlpZkNZyQ)
 
-[![Fireflies](docs/images/fireflies.png)](https://youtu.be/kFwqNJ-w0I4)
+[![Fireflies — turquoise and gold particles against a black sky](docs/images/fireflies.png)](https://youtu.be/IzAi8aUTlUI)
 
-**Ofw-2026-0007** · Fireflies · [Watch on YouTube ↗](https://youtu.be/kFwqNJ-w0I4)
+**Ofw-2026-0007** · Fireflies · [Watch on YouTube ↗](https://youtu.be/IzAi8aUTlUI)

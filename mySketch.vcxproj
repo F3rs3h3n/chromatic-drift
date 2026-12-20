@@ -224,6 +224,8 @@
 		<ClCompile Include="src\rendering\SceneRenderer.cpp" />
 		<ClCompile Include="src\scenes\Ofw-2026-0010\Ribbons.cpp" />
 		<ClCompile Include="src\scenes\Ofw-2026-0007\Fireflies.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\FireflyMotion.cpp" />
+		<ClCompile Include="src\scenes\Ofw-2026-0007\Exposure.cpp" />
 		<ClCompile Include="src\scenes\Ofw-2026-0007\Choir.cpp" />
 		<ClCompile Include="src\scenes\Ofw-2026-0007\Orrery.cpp" />
 		<ClCompile Include="src\scenes\Ofw-2026-0007\Water.cpp" />
@@ -242,6 +244,7 @@
 		<ClInclude Include="src\rendering\SceneRenderer.h" />
 		<ClInclude Include="src\scenes\Ofw-2026-0010\Ribbons.h" />
 		<ClInclude Include="src\scenes\Ofw-2026-0007\Fireflies.h" />
+		<ClInclude Include="src\scenes\Ofw-2026-0007\FireflyMotion.h" />
 		<ClInclude Include="src\scenes\Ofw-2026-0007\Drawing.h" />
 		<ClInclude Include="src\rendering\OfflineExport.h" />
 		<ClInclude Include="src\common\Settings.h" />
@@ -253,9 +256,13 @@
 		<None Include="bin\data\shaders\fireflies\paint.vert" />
 		<None Include="bin\data\shaders\fireflies\field.vert" />
 		<None Include="bin\data\shaders\fireflies\terrain.glsl" />
+		<None Include="bin\data\shaders\fireflies\amber.glsl" />
+		<None Include="bin\data\shaders\fireflies\response.glsl" />
 		<None Include="bin\data\shaders\fireflies\integrate.frag" />
 		<None Include="bin\data\shaders\fireflies\swarm.vert" />
 		<None Include="bin\data\shaders\fireflies\sky.frag" />
+		<None Include="bin\data\shaders\fireflies\copy.frag" />
+		<None Include="bin\data\shaders\fireflies\fracture.frag" />
 		<None Include="bin\data\shaders\fireflies\paint.frag" />
 		<None Include="bin\data\shaders\light\screen.vert" />
 		<None Include="bin\data\shaders\light\history.frag" />

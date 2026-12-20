@@ -3,19 +3,20 @@
 
 using namespace fireflies;
 
-// Three moving gravity wells. Independent periods make alignments short-lived.
-// They have no visible geometry: only the inertia of the grains records the orbit.
+// The wells turn with accumulated band activity. Opposing layers gain
+// and lose ground as the two mid bands exchange prominence.
 Fireflies::Sources Fireflies::orbitSources(float t) const {
-    const float a = t-60.33f;
+    const float a = float(sound.flow);
     const float flip = ease(188.55f,210.6f,t);
     const float sink = ease(214.94f,226.26f,t);
-    const float drift = params.swing*(1-.91f*sink);
+    const float drift = (1-.91f*sink);
     const float overhead = ease(120.67f,129.5f,t)*(1-ease(145.18f,158.38f,t));
-    const float align = std::exp(-sq((t-136.48f)/.93f)) + ease(140,145.18f,t)*overhead;
+    const float align = ease(140,145.18f,t)*overhead;
     const V base(Center+.105f*std::sin(.27f*a)*drift,.49f+.05f*std::cos(.61f*a)*drift);
     auto center = [&](int i) {
         const float periods[] = {.78f,-.493f,.342f};
-        const float theta = periods[i]*a+2.034f*i+.68f*std::sin(.46f*a+1.88f*i);
+        const float theta = periods[i]*a+2.034f*i+.68f*std::sin(.46f*a+1.88f*i)
+            +.32f*(i-1)*float(sound.overtake);
         const float distance = (.36f+.105f*i+.109f*std::sin(a*.32f+2*i))*drift;
         V q = polar(theta)*V(distance,.24f+.079f*std::sin(.29f*a+i));
         q.y += .078f*std::sin(theta*2.3f+i);
@@ -36,5 +37,4 @@ void Fireflies::orrery() {
     // Keep the outgoing sheet alive while its grains warm and the view closes in.
     if (time>=158.38f && time<162.66f)
         ripples(time,params.rippleStrength*(1-ease(159.52f,162.66f,time)));
-    glint(V(sources.main),.012f,Honey,1-ease(60.33f,62.1f,time));
 }

@@ -1,18 +1,17 @@
 #version 330 core
 // One fixed 1/60 s integration step. Ping-pong avoids order dependence:
-// daughters and their neighbours always read the previous generation.
+// both members of a pair sample the same previous state.
 uniform sampler2D locations, speeds;
 uniform bool initialize, entering;
 uniform int tick, phase;
 uniform float time, scroll;
 uniform vec3 lead, echo, distant;
-uniform vec4 music; // bass, mid attack, transient, treble
-uniform vec4 drive; // kick, mid sustain, spectral flux, long energy
+uniform float freedom, swing, binding;
 layout(location=0) out vec4 nextPosition;
 layout(location=1) out vec4 nextVelocity;
 
 const float dt=1./60., tau=6.283185307;
-const vec3 pool=vec3(.81,.603,0.);
+
 float hash(uint seed) {
     seed = seed*747796405u+2891336453u;
     seed = ((seed >> ((seed >> 28u) + 4u)) ^ seed)*277803737u;
@@ -33,225 +32,278 @@ vec3 curlNoise(vec3 p,float t) {
            +c.z*vec3(0.,.43,1.1)+c.w*vec3(-.91,.44,0.))*.54;
 }
 
-// A soft core pushes grains apart. The outer force draws them in while
-// a transverse component transfers angular momentum around a moving axis.
-vec3 well(vec3 d,vec3 axis,float twist,float core) {
-    float r2=dot(d,d)+.002;
-    return (d*(1.-core/r2)+twist*cross(axis,d))/(.064+r2);
+#pragma include "response.glsl"
+
+// Independent anchors in a deep volume, bent by two scales of curl.
+// Deform the volume unevenly so the field has pockets of dust and open sky.
+// Pulses propagate by world position rather than particle age.
+vec3 skyPath(uint id,float clock) {
+    vec3 key=vec3(hash(id+115u),hash(id+807u),hash(id+2521u));
+    vec3 q=(key-.5)*vec3(4.14,2.48,1.26);
+    float t=.33*clock+.29*sin(.58*clock+tau*hash(id+675u));
+    vec3 drift=curlNoise(1.62*q,t);
+    vec3 fold=curlNoise(4.1*q+1.27*drift,t*1.48);
+    q+=.36*drift+.117*fold;
+    float ripple=sin(5.6*q.x+3.1*q.z+.71*clock);
+    float tide=.5+.5*cos(.34*clock+.61*currents.z);
+    q.y*=.68+.32*tide;
+    q.y+=.18*ripple+.072*sin(9.*q.x+5.*q.y-.46*clock);
+    q.xy+=.18*vec2(sin(.49*clock+1.4*q.z),cos(.29*clock+2.1*q.x));
+    return vec3(.889,.5,0.)+q;
+}
+
+// Each strand peels off on its own clock. Bend material coordinates
+// before the spring update, so a torn filament keeps its momentum.
+vec3 unravel(float along,float depth,float thread,float core,vec3 grain) {
+    float t=time-226.26;
+    uint bundle=uint(round(8.*thread+8.));
+    float seed=hash(bundle+1103u);
+    float delay=.54*seed+.16*sin(10.*along+17.*seed)+.12*depth;
+    float age=max(0.,t-max(0.,delay));
+    float open=smoothstep(0.,.79+.48*seed,age)*(1.-smoothstep(2.17,4.62,t));
+    float strand=along+.054*thread+.017*sin(6.7*depth+9.*along);
+    vec2 bend=vec2(0.);
+    for (int i=0;i<6;++i) {
+        vec4 n=notes[i];
+        if (n.y<=0. || n.x>1.18) continue;
+        float dx=strand-n.z;
+        float lag=n.x-.56*abs(dx)-.095*depth;
+        float envelope=smoothstep(0.,.078,lag)*(1.-smoothstep(.08,.55,lag));
+        float angle=lag*(15.+6.*n.w)+6.3*seed;
+        bend+=n.y*envelope*exp(-1.65*abs(dx))*vec2(sin(angle),cos(angle));
+    }
+
+    // A broad current splits into back-eddies at the shear lines. Most
+    // grains travel in ropes, a few tear away into the gaps between them.
+    vec3 q=vec3(7.1*strand,4.3*seed+.44*depth,2.6*thread);
+    vec3 flow=curlNoise(q,1.73*age+currents.x);
+    vec3 curl=curlNoise(1.82*q+1.65*flow,2.47*age+currents.y);
+    vec3 fray=curlNoise(4.1*q+2.83*curl+grain*(.22+core*core),3.4*age);
+    vec3 tumble=.84*flow+.57*curl+(.08+.58*pow(core,5.))*fray;
+    tumble.xy+=vec2(.93*(along-.5),.31*thread);
+    tumble+=vec3(1.12*bend.x,1.41*bend.y,.96*bend.x);
+    return open*vec3(.26,.168,.245)*tumble;
+}
+
+// A material curve is a moving constraint, not a projection of the particle.
+// Its three lanes turn at different speeds. At low mid-band contrast they
+// share one spine. A stronger upper band unzips some lanes in reverse.
+vec3 stream(float u,float lane,float separation,float thread,float song) {
+    float clock=currents.x, spin=currents.y;
+    float top=smoothstep(120.67,129.,time)*(1.-smoothstep(145.18,158.38,time));
+    float invert=smoothstep(188.55,210.6,time);
+    float macro=smoothstep(94.27,102.,time)*(1.-smoothstep(120.67,129.,time));
+    float a=2.*u-1.;
+    float sweep=lane*separation;
+    float l=.62*clock+.44*sin(.47*spin)+sweep*(.93+1.33*sin(.85*currents.z));
+    float fold=2.73*a+.61*sin(l+4.2*a)+.38*sin(.86*spin-2.83*a);
+    float crossFlow=fold+sweep*.89+thread*(.04+.12*separation);
+    float phi=.59*l+crossFlow+1.12*sin(1.42*fold-.54*clock);
+    vec3 q=vec3(.57*a+.27*sin(phi)+.21*cos(1.85*fold+.63*l),
+        .183*sin(crossFlow+.73*l)+.139*cos(phi*1.46-.52*l),
+        .22*sin(crossFlow*.91-.35*l));
+    float twist=.43*sin(clock*.41)+.21*cos(clock*.77)+3.14159*invert;
+    q.xy=mat2(cos(twist),sin(twist),-sin(twist),cos(twist))*q.xy;
+    q.y+=top*.15*sin(5.8*a+l+lane);
+    q.z*=1.-.79*top;
+    vec3 well=lane<-.5 ? lead : lane<.5 ? echo : distant;
+    vec3 center=vec3(.889,.47,0.);
+    vec3 orbit=center+q*(.83+.21*macro+.32*separation)*swing
+               +(.08+.58*separation)*(well-center);
+    // A long, still legible thread bridges the blue and gold shots.
+    // No knot at the centre, no special trajectory when the colour changes.
+    float phase=.73*clock+.41*sin(.59*spin);
+    float coil=4.3*a+.6*sin(phase+4.4*a)+phase;
+    vec3 strand=vec3(.886+.83*a+.11*sin(coil*1.27+spin),
+                     .51+.15*sin(coil)+.085*cos(6.2*a-.81*phase),
+                     .128*cos(coil+.24*spin));
+    strand+=sweep*vec3(.112*sin(phase+a),.16*cos(phase+4.1*a),.21*sin(2.*a-phase));
+    strand.y+=.068*sin(7.*a+.52*spin)*sin(currents.z+3.*a);
+    return mix(orbit,strand,song);
 }
 
 void main() {
     ivec2 cell=ivec2(gl_FragCoord.xy);
     uint id=uint(cell.y*textureSize(locations,0).x+cell.x);
-    uint pairId=id/2u;
-    float family=hash(pairId+741u);
-    int group=family<.44 ? 0 : family<.77 ? 1 : 2;
-    float k=hash(id+129u);
-    // A minority of grains diffuse away from the narrow incoming jets.
-    // The rest keep a shared velocity until shear separates them.
-    float spread=.032+.968*smoothstep(.64,.995,hash(id+24312u));
-    float clock=time*.72;
-    vec3 src=group==0 ? lead : group==1 ? echo : distant;
-    ivec2 partner=ivec2(cell.x^1,cell.y);
     vec4 pos=initialize ? vec4(0.) : texelFetch(locations,cell,0);
     vec4 vel=initialize ? vec4(0.) : texelFetch(speeds,cell,0);
-    vec4 peer=initialize ? vec4(0.) : texelFetch(locations,partner,0);
     vec3 p=pos.xyz, v=vel.xyz;
-    float age=pos.w+dt, life=vel.w;
+    float clock=currents.x, energy=currents.w;
+    float family=hash(id/2u+741u);
+    float lane=family<.44 ? -1. : family<.77 ? 0. : 1.;
+    float b=hash(id+9721u), k=hash(id+129u), a=hash(id+613u);
+    float core=hash(id+371u);
+    float separation=smoothstep(-.68,.92,rhythm.y)*smoothstep(.05,.26,energy);
+    float fog=pow(hash(id+24312u),3.);
+    float bass=rhythm.x;
+    bool choir=phase==0 || phase==6;
     bool orbit=phase==1 || phase==3;
-    bool water=phase==2 || phase==4;
     bool seeds=phase==5;
-    float fold=smoothstep(256.42,263.4,time);
-    float opening=time-264.;
-    float settle=smoothstep(290.36,316.,time);
-
-    // Keep each traveller alive with its original inertia while it joins
-    // the moving wave. Recycling a slot here would break its trajectory.
-    if (seeds && time>=308. && !initialize) {
-        v = (v + .082*dt*curlNoise(3.7*p,clock))*exp(-1.52*dt);
-        nextPosition = vec4(p+dt*v,pos.w);
-        nextVelocity = vec4(v,life);
+    // Keep the same IDs and momentum across the colour cue and both
+    // wave handoffs. Only the choir and the first orbit need fresh emitters.
+    bool reset=initialize || (entering && (choir || phase==1));
+    float life=reset ? 2.65+2.28*k : vel.w;
+    float speed=(.008+energy+.38*rhythm.w)*(.88+.19*lane+.17*rhythm.y*lane);
+    float age=reset ? life*hash(id+452u) : pos.w+dt*speed;
+    if (seeds && time>=308. && !reset) {
+        v=(v+.082*dt*curlNoise(3.7*p,clock))*exp(-1.52*dt);
+        nextPosition=vec4(p+dt*v,pos.w);
+        nextVelocity=vec4(v,life);
         return;
     }
+    bool birth=reset || age>=life;
+    if (age>=life) age-=life;
+    float u=age/life;
+    float sky=skyShare(hash(id+3472u));
+    vec3 randomDir=sphere(tau*a,1.98*b-.99);
 
-    // Reuse a slot when its particle dies. All randomness is indexed by
-    // slot and birth tick, never by wall clock or display-frame count.
-    // Preserve position and momentum at both sides of the interlude and
-    // across the low-energy release. The chorus has its own impulse below.
-    bool carry=phase==2 || phase==3 || phase==4;
-    bool resetCloud=entering && (!carry || initialize);
-    bool birth=resetCloud || age>=life;
-    // A common attractor carries the tight orbit out into shallow ripples.
-    // Outer grains lead, then successively smaller radii follow them.
-    float loosen = smoothstep(222.,225.6,time)*(1.-smoothstep(229.15,231.9,time));
-    vec3 crest = vec3(.58,.59,0.);
-    if (loosen>0.) {
-        float shell = sqrt(hash(id+7512u));
-        float angle = tau*hash(id+1257u);
-        float t = max(0.,time-226.26-1.75*(1.-shell));
-        float fringe = pow(hash(id+691u),7.);
-        float distance = .014+.107*shell+.18*(t-.84*(1.-exp(-t/.84)));
-        distance += .086*fringe;
-        float theta = angle+.16*sin(.88*time+shell*3.)+.1*t;
-        distance *= 1.+.059*sin(theta*3.+.73*time)+.04*cos(angle*5.-time);
-        vec2 d = distance*vec2(cos(theta),sin(theta));
-        float y = .013*sin(19.*distance-1.62*time+theta)+(.032+.063*fringe)*(k-.5);
-        crest += vec3(d.x,.26*d.y+y+.016*sin(22.*d.x+1.47*time),.16*d.y);
-    }
-    if (birth) {
-        uint seed=id+uint(tick)*15823u;
-        float a=hash(seed+132u), b=hash(seed+513u), h=hash(seed+831u);
-        vec3 ray=sphere(a*tau,2.*b-1.);
-        life=1.35+3.45*h;
-        age=resetCloud ? life*hash(id+452u)*.94 : 0.;
-        if (orbit) {
-            float jetId=floor(family*11.);
-            float w=clock*1.26+float(group)*2.094+.43*sin(2.4*jetId+.48*clock);
-            vec3 jet=vec3(cos(w),.58*sin(w*1.31),.46*sin(.67*w));
-            p=src+ray*(.0015+.056*h*spread);
-            v=(.38+.23*sin(.93*clock+.65*jetId))*jet+ray*(.003+.19*spread);
-            if (resetCloud) {
-                float turn=age*(.38+.36*family);
-                p+=v*age*.23+.29*turn*vec3(cos(w+turn),sin(w+turn),.26*ray.z);
+    if (choir) {
+        vec3 src=lane<-.5 ? lead : lane<.5 ? echo : distant;
+        float dir=phase==6 ? -1. : 1.;
+        if (birth) {
+            uint seed=id+uint(tick)*15823u;
+            vec3 ray=sphere(tau*hash(seed+831u),2.*hash(seed+321u)-1.);
+            p=src+ray*(.006+.057*k*k);
+            v=(vec3(.115*dir,-.085,0.)+ray*(.036+.121*k))*energy;
+            // In the return, emit across a small volume. A single source
+            // would leave a solid streak as the distant particles slow down.
+            if (phase==6) {
+                p+=ray*(.022+.089*sqrt(a));
+                v=.72*v+.046*randomDir;
             }
-        } else if (water) {
-            p=vec3(1.95*a-.09,.48+.25*(b-.5),1.48*(h-.5));
-            v=vec3(.08*sin(10.*b),.015*cos(tau*a),.056*cos(tau*h));
-            p=mix(p,pool+ray*.035,fold);
-        } else if (seeds && entering) {
-            // Release the actual converged 3D cloud. No repeated impulse.
-            if (initialize) p=pool+ray*.026;
-            v=ray*vec3(2.85,1.96,2.53)*(.18+1.1*sq(h));
-            v.y-=1.02*b;
-            // A fraction of the cloud leaves on coherent, slightly curved
-            // paths. Differential drag will separate the threads in depth.
-            if (k<.36) {
-                float jet = floor(23.*family);
-                float angle = jet*2.39996+.16*sin(1.73*jet)+(.032+.32*spread)*(a-.5);
-                float depth = .44*sin(2.61*jet)+.085*(a-.5);
-                vec3 path = sphere(angle,depth);
-                v = path*vec3(3.72,2.41,3.91)*(.36+1.08*h);
-                v.y -= .61*h;
-            }
-            if (k>.97) v.z+=2.85;
-            age=.13;
-            life=1.35+3.1*h;
-        } else if (seeds) {
-            float born=smoothstep(1.34+1.64*float(group),3.2+1.64*float(group),opening);
-            float rootAngle=floor(family*9.)*2.39996+.62*sin(clock*.71+float(group));
-            vec3 branch=sphere(rootAngle,.66*sin(rootAngle*2.3));
-            // Refill from curved streams of receding light so the opening
-            // grows into the first branches without forming a stationary shell.
-            float arc = rootAngle+.84*opening+1.16*h;
-            vec3 tail = vec3(.58*cos(arc),.33*sin(arc*1.37),.26*cos(arc*.93));
-            p=mix(pool+tail*(.32+.69*h),src,born)+ray*(.0008+.027*spread+.036*(1.-born));
-            v=branch*(.17+.036*spread*h)+ray*(.002+.064*spread)+vec3(.07,-.04,.025);
-            v+=(1.-born)*vec3(-.26*sin(arc),.22*cos(arc*1.37),.11*sin(arc*.93));
-            life=2.86+2.47*h;
-        } else {
-            float drift=phase==6 ? -1. : 1.;
-            p=src+ray*(.006+.063*sq(h));
-            v=vec3(.135*drift,-.094,.02)+ray*(.044+.147*h);
-            if (entering) p+=age*v*.24;
-            life=1.16+2.84*h;
+            if (reset) p+=age*v*.27;
         }
-        if (loosen>0.) {
-            p=mix(p,crest+.006*ray,loosen);
-            v=mix(v,.02*ray,loosen);
+        if (phase==6 && sky>0.) {
+            vec3 farPoint=skyPath(id,clock);
+            if (birth) p=mix(p,farPoint,sky);
+            v+=dt*sky*(farPoint-p)*1.7;
         }
-        // Treble splits a living parent into two diverging paths.
-        if (!entering && (id&1u)==1u && peer.w>.17 && h<.11+.61*music.w && !water) {
-            p=peer.xyz+.0009*ray;
-            v=texelFetch(speeds,partner,0).xyz+ray*(.018+.118*music.w)*(.27+.73*spread);
-            life*=.67;
-        }
-    }
-
-    vec3 twist=curlNoise(p*3.7,clock);
-    vec3 detail=curlNoise(p*12.8+twist*.68,1.48*clock);
-    vec3 eddy=curlNoise(41.*p,clock*2.7);
-    vec3 flow=twist+(.24+.38*drive.w)*detail+(.052+.19*music.w)*eddy;
-    vec3 force=vec3(0.);
-    float drag=1.24;
-    if (!birth) {
-        vec3 d=peer.xyz-p;
-        float d2=dot(d,d)+.00003;
-        force+=d*(1.34-.00094/d2)*exp(-21.*d2)*(.042+.95*spread);
-    }
-
-    if (orbit) {
-        float inversion=smoothstep(188.55,210.6,time);
-        float top=smoothstep(120.67,131.,time)*(1.-smoothstep(145.18,158.38,time));
-        float lock=smoothstep(214.94,226.26,time);
-        vec3 axis=normalize(vec3(.54*sin(clock*.47),.81*cos(clock*.29)*(1.-top),.61+top));
-        float spin=(.86+.64*drive.y+.27*music.y)*(1.-2.*inversion);
-        vec3 g=well(lead-p,axis,spin,.009)+.72*well(echo-p,axis.yzx,-spin,.006)
-              +.63*well(distant-p,axis.zxy,.74*spin,.005);
-        float coherence=.5+.5*cos(.71*clock+.83*float(group));
-        force+=g*(.117+.12*music.x)+(.12+.15*drive.z)*flow;
-        force+=(.23+.23*coherence)*well(src-p,axis,spin*(group==1 ? -1.:1.),.018);
-        force+=1.36*(vec3(.88889,.5,0.)-p);
-        force.y+=.72*(.5-p.y);
-        force.z-=p.z*(.92+top*6.);
-        force=mix(force,(pool-vec3(.23,.037,0.)-p)*28.,lock);
-        drag=mix(1.13,8.4,lock);
-    } else if (water) {
-        vec2 xz=p.xz;
-        float d1=length(xz-vec2(.53,.32)), d2=length(xz-vec2(1.26,-.27));
-        float w=sin(15.*d1-3.42*time)+.69*sin(21.*d2-4.05*time);
-        float y=.5+.058*w+.033*detail.y;
-        force+=vec3(.076*twist.x, (y-p.y)*22., .11*twist.z-p.z*.16);
-        force+=.34*music.z*vec3(detail.x,twist.z,0.);
-        force=mix(force,26.*(pool-p)+.11*flow,fold);
-        drag=mix(1.68,8.1,fold);
-        if (phase==2)
-            force=mix(.18*flow,force,smoothstep(145.18,147.6,time));
-    } else if (seeds) {
-        float grow=smoothstep(1.4,3.7,opening);
-        drag=mix(3.65,1.19,grow);
-        if (k<.36 && opening<2.65) {
-            float jet = floor(23.*family);
-            float turn = 1.-smoothstep(.34,2.65,opening);
-            vec3 lateral = vec3(-v.y,v.x,.28*v.x);
-            force += turn*(lateral*(1.28*cos(jet)+.57*drive.y)+.29*flow);
-            drag -= .58*turn;
-        }
-        vec3 axis=normalize(vec3(.49*sin(clock),.74*cos(.46*clock),1.));
-        force+=flow*(.12+.13*drive.y+.071*music.y);
-        // Coarse branches share a trunk. Finer branches separate later;
-        // the tree is regenerated whenever any of its particles is born.
-        if (opening>1.37) {
-            vec3 forks=vec3(0.);
-            for(int j=0;j<4;j++) {
-                float level=float(j);
-                float limb=floor(family*9.*exp2(level));
-                float turn=limb*2.39996+sin(.43*clock+level);
-                forks+=sphere(turn,.68*cos(limb))*exp2(-.49*level)
-                    *smoothstep(.22+.41*level,.69+.41*level,age);
-            }
-            float rejoin=.5+.5*cos(1.2*opening+floor(family*9.)*.77);
-            force+=grow*(.41*forks+vec3(.056,-.072,.02)+
-                    (.092+.26*rejoin)*well(src-p,axis,.63,.0032));
-            force-=grow*.78*(p-vec3(.91,.46,0.));
-            force.y+=settle*3.4*(.56+.12*sin(5.3*p.x+clock)-p.y);
-        }
+        p.x-=scroll*(.92+.45*p.z)*(1.-.94*sky);
+        vec4 wave=folds(p.x/1.778,lane,p.z);
+        if (phase==6) wave.xyz*=.29;
+        float crest=.56+.132*sin(4.*p.x+clock)+.09*sin(7.*p.x-2.66*p.z-clock*.64);
+        vec3 force=curlNoise(5.*p,clock)*(.17+.28*rhythm.z)+vec3(dir*.09,(crest-p.y)*2.,-.52*p.z);
+        force+=vec3(-.73*wave.y,2.46*wave.y,1.24*wave.x);
+        force+=(src-p)*wave.x*3.6+wave.z*(2.4*randomDir+vec3(.3,-2.5,0.));
+        v=(v+dt*force*(.02+energy)*(1.-.94*sky))*exp(-dt*(1.65-.57*bass+(phase==6 ? .65 : 0.)));
+        p+=dt*v;
     } else {
-        float signX=phase==6 ? -1. : 1.;
-        p.x-=scroll*(.92+.45*p.z);
-        float crest=.57+.135*sin(4.*p.x+clock)+.094*sin(7.*p.x-2.66*p.z-clock*.64);
-        force+=flow*(.18+.14*drive.y+.11*music.y);
-        force+=vec3(signX*.083, (crest-p.y)*(1.62+music.x),-.56*p.z);
-        force+=.08*well(src-p,vec3(0.,0.,1.),.89,.004);
+        float song=smoothstep(256.42,261.21,time);
+        float macro=smoothstep(94.27,103.,time)*(1.-smoothstep(120.67,129.,time));
+        float top=smoothstep(120.67,129.,time)*(1.-smoothstep(145.18,158.38,time));
+        float inside=smoothstep(158.38,163.,time)*(1.-smoothstep(188.55,206.,time));
+        float thread=(floor(17.*family)-8.)*.125;
+        float depth=sin(5.7*u+lane+currents.y*.51);
+        float backwards=smoothstep(.41,.94,core)*separation;
+        float lag=lane*(.063+.12*top)+.071*depth;
+        float path=mix(u,1.-u,backwards);
+        path+=sin(3.14159*u)*(.083*sin(currents.z+lag*7.)+.04*lane*rhythm.y);
+        vec4 mark=folds(path,lane,depth);
+        // Keep part of the split hanging behind the front, like a broken joint.
+        float shear=0.;
+        for (int j=0;j<6;++j) {
+            vec4 h=hits[j];
+            float ageAtLayer=h.x-(.056+.2*top)*(.5+.5*depth);
+            float d=path-h.z-.32*ageAtLayer;
+            float cut=smoothstep(-.006,.006,d)*exp(-4.2*abs(d));
+            shear+=cut*h.y*(h.w>.5 ? 1. : -1.)*smoothstep(0.,.04,ageAtLayer)
+                  *(1.-smoothstep(.22,1.47,ageAtLayer));
+        }
+        float pull=1.-.95*smoothstep(.04,.71,mark.x);
+        float lanes=(.04+.96*separation)*pull;
+        // Strands peel off from a changing material position and reach
+        // across to the next lane on attacks, particularly during close-ups.
+        float take=mark.z*(.46+macro+.69*inside)*smoothstep(.24,.75,core);
+        float fork=clamp(lane+take*(lane<.5 ? 1. : -1.),-1.,1.);
+        float s=path+(.115*shear-.038*mark.y)*(.5+separation);
+        vec3 guide=stream(s,fork,lanes,thread,song);
+        vec3 ahead=stream(s+.004,fork,lanes,thread,song);
+        vec3 tangent=normalize(ahead-guide+vec3(.0001,0.,0.));
+        vec3 normal=normalize(vec3(-tangent.y,tangent.x,.08));
+        vec3 binormal=cross(tangent,normal);
+        float split=.012+.048*separation+.058*rhythm.z;
+        float width=(.003+.011*bass+split*fog)*pull;
+        float whorl=11.*s+7.*thread+currents.y;
+        float turns=sin(whorl)+.45*sin(3.2*whorl+.8*clock);
+        vec3 target=guide+normal*(.16*mark.y+.26*shear+.13*take*turns)
+                        +binormal*(.16*shear+.22*take);
+        target+=pull*(normal*turns+binormal*cos(whorl))*(.008+split*.55)*thread;
+        target+=randomDir*(width+.12*mark.z*fog);
+        // As the camera passes overhead let the displaced filaments
+        // share their tangent briefly, preserving particle velocities.
+        float meet=1.-smoothstep(.06,1.08,abs(time-301.67));
+        target=mix(target,stream(path,0.,0.,thread,song),.83*meet);
+        float weight=smoothstep(204.,219.,time)*(1.-smoothstep(225.,226.3,time));
+        target.y+=bass*(.085+.15*weight-.04*song);
+        target.z+=bass*(.06+.15*weight)*sin(6.*s+currents.z);
+        // Induce the return from the actual wave train, not a new set of phases.
+        if (time>158.38 && time<163.) {
+            vec3 wave=wavesAt(vec2(target.x,target.z));
+            target.y+=wave.x*(1.-smoothstep(158.38,163.,time));
+        }
+
+        if (!orbit && !seeds && song<1.) {
+            vec2 xz=vec2(1.96*a-.08,1.65*(k-.5));
+            vec3 wave=wavesAt(xz);
+            vec3 sheet=vec3(xz.x+.029*wave.z,.5+wave.x+.17*xz.y,.49*xz.y);
+            float water=phase==2 ? smoothstep(145.18,147.63,time) : 1.-song;
+            target=mix(target,sheet,water);
+        }
+        float lock=smoothstep(214.94,226.26,time)*(1.-smoothstep(226.3,231.9,time));
+        if (lock>0.) {
+            float spread=smoothstep(226.26,230.88,time);
+            vec3 fold=vec3(.58,.59,0.)+randomDir*vec3(.095,.041,.073)*sqrt(core);
+            fold+=vec3((a-.5)*1.52,.077*sin(21.*a+clock),.47*(k-.5))*spread;
+            if (time>226.26 && time<230.88) fold+=unravel(a,k,thread,core,randomDir);
+            fold.y+=.033*mark.y;
+            target=mix(target,fold,lock);
+        }
+
+        // No reset, impulse from a common origin, or timed zoom at 04:24.
+        // The high band weakens the constraint along the entire live curve.
+        float loose=freedom*smoothstep(.035,.68,freedom+.39*(core-.5));
+        float release=loose*(.21+.79*sqrt(k));
+        vec3 turbulence=curlNoise(guide*6.8+randomDir*3.7,currents.y*2.8);
+        target+=(.061*fog*(rhythm.z+.62*mark.z)+.39*release)*turbulence;
+        target+=release*(randomDir*vec3(.16,.27,.49)+.19*binormal*sin(whorl));
+        // Keep the same far anchors through the first wave. The shared
+        // envelope, not the phase change, determines when grains rejoin it.
+        if (sky>0.) {
+            vec3 farPoint=skyPath(id,clock);
+            float arc=4.*sky*(1.-sky);
+            farPoint+=randomDir*(.035+.052*bass+.071*rhythm.z);
+            target=mix(target,farPoint,sky)+arc*vec3(.23,.18,.11)*randomDir;
+        }
+        if (phase==1 && time<62.71) {
+            float flight=firstFlight(hash(id+3761u),hash(id+1810u));
+            vec3 source=lead+randomDir*(.005+.011*k);
+            if (flight<=0.) {
+                nextPosition=vec4(source,age);
+                nextVelocity=vec4(0.,0.,0.,life);
+                return;
+            }
+            // Let the living orbit catch the shower. Bend each filament
+            // sideways before the spring draws it into its own lane.
+            float progress=1.-sq(1.-min(1.,flight));
+            float arc=4.*progress*(1.-progress);
+            vec3 fan=vec3(.21*lane+.12*sin(6.*thread+clock),.114+.06*thread,.16*lane);
+            fan+=.12*randomDir+.068*curlNoise(guide*4.,clock);
+            target=mix(source,target,progress)+arc*fan*(.85+.48*rhythm.w+.24*bass);
+        }
+        if (birth) {
+            p=target;
+            v=tangent*(speed/life);
+        } else {
+            vec3 peer=texelFetch(locations,ivec2(cell.x^1,cell.y),0).xyz-p;
+            float dist2=dot(peer,peer)+.0001;
+            float spring=clamp((28.-7.4*bass-5.*weight-14.*loose)*binding,5.5,38.);
+            vec3 force=(target-p)*spring*spring;
+            force+=peer*(12.-.018/dist2)*exp(-12.*dist2);
+            force+=release*(14.*curlNoise(17.*p+randomDir,clock*4.1)+6.*randomDir);
+            v+=dt*(force-1.68*spring*v);
+            p+=dt*v;
+        }
     }
-    if (loosen>0.) {
-        force=mix(force,36.*(crest-p)+.064*flow,loosen);
-        drag=mix(drag,10.4,loosen);
-    }
-    vec3 offset=p-src;
-    float nearSource=exp(-14.*dot(offset,offset));
-    force+=nearSource*(offset*5.1*drive.x+detail*drive.z*.27);
-    v=(v+dt*force)*exp(-drag*dt);
-    p+=v*dt;
     nextPosition=vec4(p,age);
     nextVelocity=vec4(v,life);
 }

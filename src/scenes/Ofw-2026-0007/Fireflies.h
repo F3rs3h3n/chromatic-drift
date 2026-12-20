@@ -1,7 +1,9 @@
 #pragma once
 #include "ofMain.h"
+#include "FireflyMotion.h"
 #include "../IScene.h"
 #include <array>
+#include <vector>
 
 // Coordinates are measured in picture heights, downwards from the top left.
 // All four views use the same projection, materials and musical clock.
@@ -16,7 +18,7 @@ public:
     float drive() const override { return light; }
 
 private:
-    struct Cue { const char* name; double seconds; };
+    struct Cue { const char* name; double seconds; FireflyMotion::Mix response{}; };
     static constexpr std::array<Cue, 23> score = {{
         {"start", 0},
         {"pullBack", 30.17},
@@ -43,15 +45,24 @@ private:
         {"end", 361.682}
     }};
     std::array<Cue, score.size()> cues = score;
+    struct FramingKey {
+        float seconds;
+        glm::vec2 view; // camera distance, fraction allowed to cross the focal plane
+    };
+    std::vector<FramingKey> framing;
+    glm::vec2 view{1,0};
+    glm::vec2 framingAt(float t) const;
     struct Parameters {
         float jumpHeight = 1, swing = 1, rippleStrength = 1, seedLight = 1, trebleResponse = 1;
-        bool fixedCamera = false;
+        bool fixedCamera = false, audioReactive = true, screenEffects = true;
+        float tearing = 1, edgeLight = 1, history = 1, binding = 1;
+        float amberLight = 1, grainLight = 1;
+        FireflyMotion::Mix response{};
     } params;
-    struct Response {
-        float bass = 0, mid = 0, accent = 0, high = 0, sharp = 0;
-        float reference = 0, relative = 0;
-        float kick = 0, flux = 0, sustain = 0;
-    } sound;
+    FireflyMotion sound;
+    FireflyMotion::Mix mixAt(float t) const;
+    void sendMotion(ofShader& shader) const;
+    glm::vec2 shake() const;
     float time = 0, light = 1, pixel = 0;
     bool released = false;
     float scoreTime(double seconds) const;
@@ -60,9 +71,19 @@ private:
     using C = glm::vec3;
     enum Material { Spark, Haze, Pigment, Bokeh };
     ofShader sky, field, paint;
+    ofShader fracture, copy;
+    ofFbo plate;
+    // Only unprocessed miniature HDR frames are retained. No feedback loop.
+    struct Exposure { ofFbo image; double seconds = -1; };
+    std::array<Exposure, 10> memory;
+    double seconds = 0;
+    int lastExposure = -1, nextExposure = 0;
+    void beginPlate(int w,int h);
+    void compositePlate();
     ofVboMesh quad, marks;
-    std::array<glm::vec4, 3> waves{}; // center, age and scale
+    glm::ivec3 terrainGrid{0}; // columns, rows, lights shared with the dispersing swarm
     glm::vec4 terrainMotion{0};
+    void sendTerrain(ofShader& shader) const;
     // Gold shell positions, radii and radiance before separation.
     std::array<glm::vec4, 168> shellGrains{};
     C shellColor{0};
@@ -80,7 +101,6 @@ private:
     Sources choirSources(float t) const;
     glm::vec4 landing(float t) const; // contact xy, calm, absorption
     Sources orbitSources(float t) const;
-    Sources seedSources(float t) const;
     void advanceSwarm(const SceneStep& step);
     void drawSwarm();
     void stamp(V center, V dx, V dy, Material type, C color, float strength);
@@ -91,7 +111,7 @@ private:
     void choir();
     void orrery();
     void water();
-    void ripples(float t, float strength, float flight = -1);
+    void ripples(float t, float strength);
     void seeds();
     void landscape(float pan, float zoom, float aerial, float strength);
 };

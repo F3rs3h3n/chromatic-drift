@@ -8,9 +8,7 @@ namespace fireflies {
 using V = glm::vec2;
 using C = glm::vec3;
 constexpr float Tau = 6.28318530718f, Width = 16.f / 9.f, Center = Width * 0.5f;
-constexpr float Phrase = 7.54f;
 constexpr C Honey(1, 0.355f, 0.021f);
-constexpr V Pool(0.81f, 0.603f);
 
 inline float sat(float x) { return std::clamp(x, 0.f, 1.f); }
 inline float ramp(float a, float b, float t) { return sat((t - a) / (b - a)); }
