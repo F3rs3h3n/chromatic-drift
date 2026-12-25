@@ -6,6 +6,7 @@
 
 class Ribbons final : public IScene {
 public:
+    static ofJson loadPreset();
     explicit Ribbons(const ofJson& preset);
     void loadTrack(const std::filesystem::path& wav) override;
     void reset(const SceneControls& controls) override;

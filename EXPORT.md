@@ -20,6 +20,19 @@
 | T | 60、24、25、30、50 fps を順に切り替え |
 | E / C | 書き出し / キャンセル |
 
+## 作品のファイル配置
+
+作品ごとの C++ とシェーダーは `src/scenes/作品ID/` にまとめています。アプリは [AssetPaths.h](src/common/AssetPaths.h) で実行ファイルのある `bin` から一つ上に戻り、`src` 内のファイルを直接読みます。別の場所にプロジェクトを移すときも、`bin` と `src` を同じ階層に置いてください。
+
+| 編集するもの | 場所 | 反映方法 |
+| --- | --- | --- |
+| 作品固有のシェーダー | [Marbling](src/scenes/Ofw-2026-0004/shaders)・[Fireflies](src/scenes/Ofw-2026-0007/shaders)・[Ribbons](src/scenes/Ofw-2026-0010/shaders) | アプリを再起動 |
+| 共通のシェーダー | [src/rendering/shaders](src/rendering/shaders) | アプリを再起動 |
+| Ribbons の初期設定 | [preset.json](src/scenes/Ofw-2026-0010/preset.json) | アプリを再起動 |
+| 曲ごとの演出 | WAV と同じ場所の `曲名.motion.json` | WAV を開き直す |
+
+シェーダーや JSON を編集したときは、ビルドや `bin` へのコピーは不要です。C++ を変更したときは再ビルドしてください。
+
 ## Marbling の液膜と墨を調整する
 
 `Ofw-2026-0004.wav` を開くと [Marbling](src/scenes/Ofw-2026-0004) が選ばれます。WAV と同じ場所の [Ofw-2026-0004.motion.json](snd/Ofw-2026-0004.motion.json) を編集して曲を開き直してください。表はこの曲の設定です。設定ファイルがない場合は `splitResponse` と `pulseStrength` がオフになります。
@@ -37,7 +50,7 @@
 
 手動の Intensity で打点に対する液膜の反応を調整できます。Bloom はオフです。確認用の設定を使った後は `look` を `"auto"`、`layers` を `"both"` に戻してください。
 
-48 kHz のマスターでは 200 PCM フレームごとに音を解析します。打点の振動は短く減衰し、墨の渦は持続する低音と中域を数秒かけて反映します。色は染料の位置に応じて数十秒ずつかけて変わります。[シェーダー](bin/data/shaders/marbling) が流れを逆にたどって各画素の染料を求めるため、長時間の再生でも細線を保てます。参考画像は不要です。
+48 kHz のマスターでは 200 PCM フレームごとに音を解析します。打点の振動は短く減衰し、墨の渦は持続する低音と中域を数秒かけて反映します。色は染料の位置に応じて数十秒ずつかけて変わります。[シェーダー](src/scenes/Ofw-2026-0004/shaders) が流れを逆にたどって各画素の染料を求めるため、長時間の再生でも細線を保てます。参考画像は不要です。
 
 01:51 付近も前後と同じように音に反応し、膜と墨が連続して動きます。06:34.433 の低域の復帰は小さな変形にとどめ、06:41.350 から新しい打点を止めます。
 
@@ -49,7 +62,7 @@
 
 ## Fireflies の演出を調整する
 
-`Ofw-2026-0007.wav` を開くと [Fireflies](src/scenes/Ofw-2026-0007) が選ばれます。0004 と 0007 以外は従来どおり [Ribbons](src/scenes/Ofw-2026-0010) です。Fireflies のシェーダーは [bin/data/shaders/fireflies](bin/data/shaders/fireflies) にあります。
+`Ofw-2026-0007.wav` を開くと [Fireflies](src/scenes/Ofw-2026-0007) が選ばれます。0004 と 0007 以外は従来どおり [Ribbons](src/scenes/Ofw-2026-0010) です。Fireflies のシェーダーは作品フォルダー内の [shaders](src/scenes/Ofw-2026-0007/shaders) にあります。
 
 GPU 上で 98,304 個の粒子の位置、速度、年齢、寿命を保持し、PCM の時刻に合わせて毎秒 60 回更新します。粒子ごとの初期値は番号と生成時刻から決まります。地形と波面の点群もシェーダーで計算するため、リファレンス画像は不要です。
 
@@ -91,7 +104,7 @@ GPU 上で 98,304 個の粒子の位置、速度、年齢、寿命を保持し�
 
 ## Ribbons の質感と動きを調整する
 
-[bin/data/ribbons.json](bin/data/ribbons.json) を編集してアプリを再起動します。プレビューとコマンドライン書き出しが同じ初期値を読みます。GUI で変更した強度と残像時間は、そのまま `E` の書き出しに反映されます。ファイル内の値は変更しません。
+[src/scenes/Ofw-2026-0010/preset.json](src/scenes/Ofw-2026-0010/preset.json) を編集してアプリを再起動します。プレビューとコマンドライン書き出しが同じ初期値を読みます。GUI で変更した強度と残像時間は、そのまま `E` の書き出しに反映されます。ファイル内の値は変更しません。
 
 | キー | 初期値 | 範囲 | 効果 |
 | --- | ---: | --- | --- |
@@ -128,7 +141,7 @@ GPU 上で 98,304 個の粒子の位置、速度、年齢、寿命を保持し�
 
 ## PowerShell から書き出す
 
-プロジェクトのルートで実行します。出力先のフォルダーは自動作成されます。幅・高さ・fps の 3 つを省略すると 4K・60 fps になります。Ribbons のコマンドライン書き出しでは、残像時間を `ribbons.json` の `trailDuration` で変更できます。
+プロジェクトのルートで実行します。出力先のフォルダーは自動作成されます。幅・高さ・fps の 3 つを省略すると 4K・60 fps になります。Ribbons のコマンドライン書き出しでは、残像時間を [preset.json](src/scenes/Ofw-2026-0010/preset.json) の `trailDuration` で変更できます。
 
 ```powershell
 .\bin\mySketch.exe --export ".\snd\Ofw-2026-0010.wav" ".\exports\take-02.mp4"

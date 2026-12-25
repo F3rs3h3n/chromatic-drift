@@ -1,5 +1,6 @@
 #include "Fireflies.h"
 #include "Drawing.h"
+#include "../../common/AssetPaths.h"
 #include "../../common/Settings.h"
 #include <fstream>
 #include <stdexcept>
@@ -7,15 +8,16 @@
 using namespace fireflies;
 
 Fireflies::Fireflies() {
-    const auto path = ofFilePath::getCurrentExeDirFS() / "data/shaders/fireflies";
-    if (!sky.load(path / "../light/screen.vert", path / "sky.frag") ||
-        !fracture.load(path / "../light/screen.vert", path / "fracture.frag") ||
-        !copy.load(path / "../light/screen.vert", path / "copy.frag") ||
-        !integrate.load(path / "../light/screen.vert", path / "integrate.frag") ||
+    const auto path = assetPaths::scene("Ofw-2026-0007") / "shaders";
+    const auto screenVert = assetPaths::sharedShaders() / "screen.vert";
+    if (!sky.load(screenVert, path / "sky.frag") ||
+        !fracture.load(screenVert, path / "fracture.frag") ||
+        !copy.load(screenVert, path / "copy.frag") ||
+        !integrate.load(screenVert, path / "integrate.frag") ||
         !swarm.load(path / "swarm.vert", path / "paint.frag") ||
         !paint.load(path / "paint.vert", path / "paint.frag") ||
         !field.load(path / "field.vert", path / "paint.frag"))
-        throw std::runtime_error("Cannot compile shaders in bin/data/shaders/fireflies.");
+        throw std::runtime_error("Cannot compile shaders in " + ofPathToString(path));
     ofFboSettings target;
     target.width = Columns;
     target.height = Rows;

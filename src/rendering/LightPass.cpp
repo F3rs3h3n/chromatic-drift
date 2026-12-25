@@ -1,4 +1,5 @@
 #include "LightPass.h"
+#include "../common/AssetPaths.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -25,12 +26,12 @@ void LightPass::reset() {
 
 void LightPass::allocate(int width, int height) {
     if (!screen.getNumVertices()) {
-        const auto path = ofFilePath::getCurrentExeDirFS() / "data/shaders/light";
+        const auto path = assetPaths::sharedShaders();
         const auto vert = path / "screen.vert";
         if (!history.load(vert, path / "history.frag") ||
             !blur.load(vert, path / "blur.frag") ||
             !composite.load(vert, path / "composite.frag"))
-            throw std::runtime_error("Cannot compile shaders in bin/data/shaders/light.");
+            throw std::runtime_error("Cannot compile shaders in " + ofPathToString(path));
         screen.setMode(OF_PRIMITIVE_TRIANGLES);
         screen.addVertex({-1, -1, 0});
         screen.addVertex({3, -1, 0});

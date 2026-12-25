@@ -6,7 +6,6 @@
 #include "scenes/Ofw-2026-0010/Ribbons.h"
 #include <algorithm>
 #include <iostream>
-#include <fstream>
 #include <commdlg.h>
 
 namespace fs = std::filesystem;
@@ -64,14 +63,7 @@ void ofApp::swapLighting(const fs::path& track) {
 void ofApp::setup() {
     ofSetWindowTitle("Chromatic Drift");
     ofEnableAntiAliasing();
-    std::ifstream config(ofFilePath::getCurrentExeDirFS() / "data/ribbons.json");
-    if (config) {
-        try { config >> preset; }
-        catch (const std::exception& e) {
-            ofLogWarning("Preset") << e.what();
-            preset = ofJson::object();
-        }
-    }
+    preset = Ribbons::loadPreset();
     auto& c = settings.controls;
     c.intensity = readSetting(preset, "globalIntensity", c.intensity, 0.2f, 2.0f);
     intensitySteps = int(std::round(10 * c.intensity));

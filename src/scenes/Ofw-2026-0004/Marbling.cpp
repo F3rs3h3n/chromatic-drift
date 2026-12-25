@@ -1,4 +1,5 @@
 #include "Marbling.h"
+#include "../../common/AssetPaths.h"
 #include "../../common/Settings.h"
 #include <algorithm>
 #include <cmath>
@@ -39,9 +40,10 @@ float pulseAttack(const AudioFeatures& audio, std::array<float, 3>& recent, floa
 }
 
 Marbling::Marbling() {
-    const auto path = ofFilePath::getCurrentExeDirFS() / "data/shaders";
-    if (!surface.load(path / "light/screen.vert", path / "marbling/surface.frag"))
-        throw std::runtime_error("Cannot compile shaders in bin/data/shaders/marbling.");
+    const auto path = assetPaths::scene("Ofw-2026-0004") / "shaders";
+    const auto screenVert = assetPaths::sharedShaders() / "screen.vert";
+    if (!surface.load(screenVert, path / "surface.frag"))
+        throw std::runtime_error("Cannot compile shaders in " + ofPathToString(path));
     screen.setMode(OF_PRIMITIVE_TRIANGLES);
     screen.addVertex({-1, -1, 0});
     screen.addVertex({ 3, -1, 0});

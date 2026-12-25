@@ -1,4 +1,5 @@
 #include "Ribbons.h"
+#include "../../common/AssetPaths.h"
 #include "../../common/Settings.h"
 #include <algorithm>
 #include <cmath>
@@ -10,6 +11,10 @@ constexpr float Tau = 6.28318530718f;
 using glm::vec2;
 using glm::vec3;
 using glm::vec4;
+
+std::filesystem::path ribbonsDir() {
+    return assetPaths::scene("Ofw-2026-0010");
+}
 
 float sat(float x) { return std::clamp(x, 0.0f, 1.0f); }
 float ease(float x) {
@@ -35,6 +40,17 @@ void strip(ofVboMesh& mesh, int segments) {
 }
 }
 
+ofJson Ribbons::loadPreset() {
+    std::ifstream config(ribbonsDir() / "preset.json");
+    if (!config) return ofJson::object();
+    try {
+        return ofJson::parse(config);
+    } catch (const std::exception& e) {
+        ofLogWarning("Preset") << e.what();
+        return ofJson::object();
+    }
+}
+
 Ribbons::Ribbons(const ofJson& preset) : field(3 * Bundles * Samples) {
     params = {
         readSetting(preset, "geometryScale", 1, 0.25f, 2.5f),
@@ -46,10 +62,10 @@ Ribbons::Ribbons(const ofJson& preset) : field(3 * Bundles * Samples) {
         readSetting(preset, "dispersionForce", 1, 0, 3),
         readSetting(preset, "reconstructionSpeed", 1, 0.4f, 3)
     };
-    const auto path = ofFilePath::getCurrentExeDirFS() / "data/shaders/ribbons";
+    const auto path = ribbonsDir() / "shaders";
     if (!silk.load(path / "silk.vert", path / "light.frag") ||
         !sparks.load(path / "sparks.vert", path / "light.frag"))
-        throw std::runtime_error("Cannot compile shaders in bin/data/shaders/ribbons.");
+        throw std::runtime_error("Cannot compile shaders in " + ofPathToString(path));
 
     paths.allocate(Samples, 3 * Bundles, GL_RGBA32F, false);
     paths.setTextureMinMagFilter(GL_LINEAR, GL_LINEAR);

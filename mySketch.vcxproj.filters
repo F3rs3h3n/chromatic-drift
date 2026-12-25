@@ -96,6 +96,9 @@
 		<ClInclude Include="src\rendering\OfflineExport.h">
 			<Filter>src\rendering</Filter>
 		</ClInclude>
+		<ClInclude Include="src\common\AssetPaths.h">
+			<Filter>src\common</Filter>
+		</ClInclude>
 		<ClInclude Include="src\common\Settings.h">
 			<Filter>src\common</Filter>
 		</ClInclude>
@@ -104,91 +107,85 @@
 		</ClInclude>
 	</ItemGroup>
 	<ItemGroup>
-		<None Include="bin\data\ribbons.json">
-			<Filter>data</Filter>
-		</None>
 		<None Include="snd\Ofw-2026-0004.motion.json">
-			<Filter>data</Filter>
-		</None>
-		<None Include="bin\data\shaders\marbling\surface.frag">
-			<Filter>data\shaders\marbling</Filter>
-		</None>
-		<None Include="bin\data\shaders\marbling\dye.glsl">
-			<Filter>data\shaders\marbling</Filter>
-		</None>
-		<None Include="bin\data\shaders\marbling\film.glsl">
-			<Filter>data\shaders\marbling</Filter>
+			<Filter>snd</Filter>
 		</None>
 		<None Include="snd\Ofw-2026-0007.motion.json">
-			<Filter>data</Filter>
+			<Filter>snd</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\paint.vert">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="snd\Ofw-2026-0010.motion.json">
+			<Filter>snd</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\field.vert">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\rendering\shaders\screen.vert">
+			<Filter>src\rendering\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\terrain.glsl">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\rendering\shaders\history.frag">
+			<Filter>src\rendering\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\amber.glsl">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\rendering\shaders\blur.frag">
+			<Filter>src\rendering\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\response.glsl">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\rendering\shaders\composite.frag">
+			<Filter>src\rendering\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\integrate.frag">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\scenes\Ofw-2026-0004\shaders\surface.frag">
+			<Filter>src\scenes\Ofw-2026-0004\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\swarm.vert">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\scenes\Ofw-2026-0004\shaders\dye.glsl">
+			<Filter>src\scenes\Ofw-2026-0004\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\sky.frag">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\scenes\Ofw-2026-0004\shaders\film.glsl">
+			<Filter>src\scenes\Ofw-2026-0004\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\copy.frag">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\paint.vert">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\fracture.frag">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\field.vert">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\fireflies\paint.frag">
-			<Filter>data\shaders\fireflies</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\terrain.glsl">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\light\screen.vert">
-			<Filter>data\shaders\light</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\amber.glsl">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\light\history.frag">
-			<Filter>data\shaders\light</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\response.glsl">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\light\blur.frag">
-			<Filter>data\shaders\light</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\integrate.frag">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\light\composite.frag">
-			<Filter>data\shaders\light</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\swarm.vert">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\ribbons\silk.vert">
-			<Filter>data\shaders\ribbons</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\sky.frag">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\ribbons\sparks.vert">
-			<Filter>data\shaders\ribbons</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\copy.frag">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
 		</None>
-		<None Include="bin\data\shaders\ribbons\light.frag">
-			<Filter>data\shaders\ribbons</Filter>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\fracture.frag">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
+		</None>
+		<None Include="src\scenes\Ofw-2026-0007\shaders\paint.frag">
+			<Filter>src\scenes\Ofw-2026-0007\shaders</Filter>
+		</None>
+		<None Include="src\scenes\Ofw-2026-0010\preset.json">
+			<Filter>src\scenes\Ofw-2026-0010</Filter>
+		</None>
+		<None Include="src\scenes\Ofw-2026-0010\shaders\silk.vert">
+			<Filter>src\scenes\Ofw-2026-0010\shaders</Filter>
+		</None>
+		<None Include="src\scenes\Ofw-2026-0010\shaders\sparks.vert">
+			<Filter>src\scenes\Ofw-2026-0010\shaders</Filter>
+		</None>
+		<None Include="src\scenes\Ofw-2026-0010\shaders\light.frag">
+			<Filter>src\scenes\Ofw-2026-0010\shaders</Filter>
 		</None>
 	</ItemGroup>
 	<ItemGroup>
-		<Filter Include="data">
+		<Filter Include="snd">
 			<UniqueIdentifier>{8bca7cd0-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
-		</Filter>
-		<Filter Include="data\shaders">
-			<UniqueIdentifier>{8bca7cd1-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
-		</Filter>
-		<Filter Include="data\shaders\light">
-			<UniqueIdentifier>{8bca7cd2-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
-		</Filter>
-		<Filter Include="data\shaders\ribbons">
-			<UniqueIdentifier>{8bca7cd3-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
 		</Filter>
 		<Filter Include="src">
 			<UniqueIdentifier>{d8376475-7454-4a24-b08a-aac121d3ad6f}</UniqueIdentifier>
@@ -199,26 +196,32 @@
 		<Filter Include="src\common">
 			<UniqueIdentifier>{9dada302-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
 		</Filter>
+		<Filter Include="src\rendering">
+			<UniqueIdentifier>{9dada304-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		</Filter>
+		<Filter Include="src\rendering\shaders">
+			<UniqueIdentifier>{8bca7cd2-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
+		</Filter>
 		<Filter Include="src\scenes">
 			<UniqueIdentifier>{9dada303-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
 		</Filter>
 		<Filter Include="src\scenes\Ofw-2026-0004">
 			<UniqueIdentifier>{f1657ac3-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
 		</Filter>
-		<Filter Include="data\shaders\marbling">
+		<Filter Include="src\scenes\Ofw-2026-0004\shaders">
 			<UniqueIdentifier>{f1657ac4-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
 		</Filter>
 		<Filter Include="src\scenes\Ofw-2026-0007">
 			<UniqueIdentifier>{f1657ac0-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
 		</Filter>
+		<Filter Include="src\scenes\Ofw-2026-0007\shaders">
+			<UniqueIdentifier>{f1657ac2-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
+		</Filter>
 		<Filter Include="src\scenes\Ofw-2026-0010">
 			<UniqueIdentifier>{f1657ac1-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
 		</Filter>
-		<Filter Include="data\shaders\fireflies">
-			<UniqueIdentifier>{f1657ac2-b6dc-430c-8132-452e98bacf45}</UniqueIdentifier>
-		</Filter>
-		<Filter Include="src\rendering">
-			<UniqueIdentifier>{9dada304-b20e-47a1-bca3-c2677fe5f6f1}</UniqueIdentifier>
+		<Filter Include="src\scenes\Ofw-2026-0010\shaders">
+			<UniqueIdentifier>{8bca7cd3-9d83-47d0-852e-6b84c7a2fcf1}</UniqueIdentifier>
 		</Filter>
 	</ItemGroup>
 	<ItemGroup>

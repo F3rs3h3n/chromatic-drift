@@ -30,8 +30,7 @@ obj/
 *.ilk
 
 # openFrameworks build output
-bin/*
-!bin/data/
+bin/
 
 # External binaries
 ffmpeg.exe
